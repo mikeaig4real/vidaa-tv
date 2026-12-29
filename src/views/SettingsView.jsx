@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { ConfirmModal } from '../components/ConfirmModal.jsx';
 import { KEYS, isBackKey } from '../tv/keys.js';
 import { useRemoteKeys } from '../tv/useRemoteKeys.js';
@@ -26,11 +26,14 @@ export function SettingsView({
   isNavFocused,
   onFocusNav,
   onUpdateSetting,
+  onResetSettings,
   onClearLibrary
 }) {
   const [idx, setIdx] = useState(0);
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [modalMode, setModalMode] = useState(null); // null | 'clear' | 'reset'
   const [modalFocus, setModalFocus] = useState(0);
+  const scrollerRef = useRef(null);
+  const listRef = useRef(null);
 
   function cycleCatalog() {
     const cur = CATALOG_MODES.indexOf(settings.catalogMode || 'auto');
@@ -120,22 +123,55 @@ export function SettingsView({
       action: () => { window.location.href = '/probe.html'; }
     },
     {
+      id: 'resetDefaults',
+      label: 'Reset settings to defaults',
+      desc: 'Restores catalog, backend, toggles, and clears saved API keys/URLs (keeps My List).',
+      value: 'Reset defaults',
+      action: () => { setModalMode('reset'); setModalFocus(0); }
+    },
+    {
       id: 'clear',
       label: 'Clear My List & Continue watching',
-      desc: 'Remove saved local items from this TV.',
-      value: 'Reset',
-      action: () => { setConfirmClear(true); setModalFocus(0); }
+      desc: 'Remove saved local items and watch progress from this TV.',
+      value: 'Clear library',
+      action: () => { setModalMode('clear'); setModalFocus(0); }
     }
   ];
 
+  // Deterministic D-pad auto-scroll (instant scrollTop, clears TopNav & LegendBar)
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    const list = listRef.current;
+    if (!scroller || !list) return;
+    if (idx === 0) {
+      scroller.scrollTop = 0;
+      return;
+    }
+    const rowEl = list.children[idx];
+    if (!rowEl) return;
+    const top = list.offsetTop + rowEl.offsetTop;
+    const bottom = top + rowEl.offsetHeight;
+    const viewTop = scroller.scrollTop + 92;
+    const viewBottom = scroller.scrollTop + scroller.clientHeight - 86;
+    const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    if (top < viewTop) {
+      scroller.scrollTop = Math.max(0, top - 98);
+    } else if (bottom > viewBottom) {
+      scroller.scrollTop = Math.min(maxScroll, bottom - scroller.clientHeight + 92);
+    }
+  }, [idx]);
+
   useRemoteKeys((e, kc) => {
-    if (confirmClear) {
+    if (modalMode) {
       if (kc === KEYS.UP) setModalFocus((f) => Math.max(-1, f - 1));
       else if (kc === KEYS.DOWN) setModalFocus((f) => Math.min(1, f + 1));
       else if (kc === KEYS.OK) {
-        if (modalFocus === 1) onClearLibrary();
-        setConfirmClear(false);
-      } else if (isBackKey(kc)) setConfirmClear(false);
+        if (modalFocus === 1) {
+          if (modalMode === 'reset') onResetSettings();
+          else onClearLibrary();
+        }
+        setModalMode(null);
+      } else if (isBackKey(kc)) setModalMode(null);
       else return;
       e.preventDefault();
       return;
@@ -152,9 +188,9 @@ export function SettingsView({
   });
 
   return (
-    <div class="settings-wrap">
+    <div class="settings-wrap" ref={scrollerRef}>
       <h2 class="settings-heading">Settings</h2>
-      <div class="settings-list">
+      <div class="settings-list" ref={listRef}>
         {rows.map((row, i) => (
           <button
             key={row.id}
@@ -182,7 +218,21 @@ export function SettingsView({
         ))}
       </div>
 
-      {confirmClear ? (
+      {modalMode === 'reset' ? (
+        <ConfirmModal
+          title="Reset settings to defaults?"
+          subtitle="VIDAA TV"
+          body="This restores default app preferences and clears saved API keys/URLs. Your My List and Continue watching are kept."
+          primaryLabel="Cancel"
+          secondaryLabel="Reset settings"
+          focusIndex={modalFocus}
+          onPrimary={() => setModalMode(null)}
+          onSecondary={() => { onResetSettings(); setModalMode(null); }}
+          onBack={() => setModalMode(null)}
+        />
+      ) : null}
+
+      {modalMode === 'clear' ? (
         <ConfirmModal
           title="Clear local data?"
           subtitle="VIDAA TV"
@@ -190,9 +240,9 @@ export function SettingsView({
           primaryLabel="Cancel"
           secondaryLabel="Clear data"
           focusIndex={modalFocus}
-          onPrimary={() => setConfirmClear(false)}
-          onSecondary={() => { onClearLibrary(); setConfirmClear(false); }}
-          onBack={() => setConfirmClear(false)}
+          onPrimary={() => setModalMode(null)}
+          onSecondary={() => { onClearLibrary(); setModalMode(null); }}
+          onBack={() => setModalMode(null)}
         />
       ) : null}
     </div>

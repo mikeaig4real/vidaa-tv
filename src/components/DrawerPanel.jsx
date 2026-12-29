@@ -1,10 +1,9 @@
+import { useEffect, useRef } from 'preact/hooks';
 import { Icon } from './Icon.jsx';
 
 /**
- * Reusable right-side slide-over drawer matching screenshots 4, 5, and 6.
- * Powers: Playback settings, Subtitles, Picture quality, Audio, Speed, and Source/Server.
- *
- * focusIndex: -1 focuses the header back button; 0..items.length-1 focuses each row.
+ * Reusable right-side slide-over drawer with deterministic D-pad auto-scrolling
+ * (Chrome 74 safe: direct scrollTop math, flex min-height: 0).
  */
 export function DrawerPanel({
   title,
@@ -15,6 +14,29 @@ export function DrawerPanel({
   onBack,
   onSelect
 }) {
+  const bodyRef = useRef(null);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    if (focusIndex <= 0) {
+      body.scrollTop = 0;
+      return;
+    }
+    const el = body.children[focusIndex];
+    if (!el) return;
+    const pad = 12;
+    const top = el.offsetTop;
+    const bottom = top + el.offsetHeight;
+    const viewTop = body.scrollTop;
+    const viewBottom = viewTop + body.clientHeight;
+    if (top - pad < viewTop) {
+      body.scrollTop = Math.max(0, top - pad);
+    } else if (bottom + pad > viewBottom) {
+      body.scrollTop = bottom + pad - body.clientHeight;
+    }
+  }, [focusIndex, title, items.length]);
+
   return (
     <div class="drawer-backdrop" onClick={onBack}>
       <aside class="drawer-panel glass-surface glass-static" onClick={(e) => e.stopPropagation()} aria-label={title}>
@@ -33,7 +55,7 @@ export function DrawerPanel({
           </div>
         </div>
 
-        <div class="drawer-body">
+        <div class="drawer-body" ref={bodyRef}>
           {items.map((item, idx) => {
             const focused = focusIndex === idx;
             return (

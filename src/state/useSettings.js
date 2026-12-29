@@ -1,25 +1,25 @@
 import { useState, useCallback } from 'preact/hooks';
-import { readStore, writeStore } from '../services/storage.js';
+import { readStore, writeStore, removeStore } from '../services/storage.js';
 import { setTelemetryEnabled } from '../services/telemetry.js';
 
 const SETTINGS_KEY = 'settings';
-const DEFAULTS = {
+export const DEFAULT_SETTINGS = Object.freeze({
   autoplayNext: true,
   telemetry: true,
   includeTestMatrix: true,
   catalogMode: 'auto',          // 'auto' | 'mock' | 'tmdb' | 'jellyfin'
-  preferredBackend: 'open-hls', // 'open-hls' | 'local' | 'demo-mp4'
+  preferredBackend: 'open-hls', // 'open-hls' | 'local' | 'jellyfin' | 'demo-mp4'
   tmdbKey: '',
   localBaseUrl: '',             // empty = same origin as server.mjs
   jellyfinUrl: '',
   jellyfinApiKey: '',
   jellyfinUserId: ''
-};
+});
 
 export function useSettings() {
   const [settings, setSettings] = useState(() => {
     const saved = readStore(SETTINGS_KEY, {});
-    const merged = { ...DEFAULTS, ...saved };
+    const merged = { ...DEFAULT_SETTINGS, ...saved };
     setTelemetryEnabled(merged.telemetry);
     return merged;
   });
@@ -33,5 +33,12 @@ export function useSettings() {
     });
   }, []);
 
-  return { settings, updateSetting };
+  const resetSettings = useCallback(() => {
+    removeStore(SETTINGS_KEY);
+    const next = { ...DEFAULT_SETTINGS };
+    setTelemetryEnabled(next.telemetry);
+    setSettings(next);
+  }, []);
+
+  return { settings, updateSetting, resetSettings };
 }

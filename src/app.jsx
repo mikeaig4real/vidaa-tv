@@ -20,7 +20,7 @@ import { useRemoteKeys } from './tv/useRemoteKeys.js';
 
 export function App() {
   const { myListIds, progressMap, toggleMyList, saveProgress, removeProgress, clearLibrary } = useLibrary();
-  const { settings, updateSetting } = useSettings();
+  const { settings, updateSetting, resetSettings } = useSettings();
   const router = useRouter();
   const domFsUseful = useMemo(() => isDomFullscreenUseful(), []);
 
@@ -111,6 +111,11 @@ export function App() {
     clearLibrary();
     notify('Local library cleared');
   }, [clearLibrary, notify]);
+
+  const handleResetSettings = useCallback(() => {
+    resetSettings();
+    notify('Settings reset to defaults');
+  }, [resetSettings, notify]);
 
   const handleSelectTab = useCallback((tab) => {
     router.selectTab(tab);
@@ -281,6 +286,7 @@ export function App() {
               isNavFocused={isNavFocused}
               onFocusNav={() => setIsNavFocused(true)}
               onUpdateSetting={updateSetting}
+              onResetSettings={handleResetSettings}
               onClearLibrary={handleClearLibrary}
             />
           )}
