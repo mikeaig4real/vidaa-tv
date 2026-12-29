@@ -11,6 +11,7 @@ import { PlayerView } from './views/PlayerView.jsx';
 import { SettingsView } from './views/SettingsView.jsx';
 import { createCatalog, getCatalog } from './services/catalog/index.js';
 import { fetchLocalMediaList } from './services/player/jellyfin.js';
+import { consumeSetupHash } from './services/configBridge.js';
 import { useLibrary } from './state/useLibrary.js';
 import { useSettings } from './state/useSettings.js';
 import { useRouter } from './state/useRouter.js';
@@ -39,6 +40,15 @@ export function App() {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setAppToast(''), 2400);
   }, []);
+
+  // Consume one-time #setup=<base64url-json> hash fragment on mount (works on GitHub/Cloudflare Pages)
+  useEffect(() => {
+    const patch = consumeSetupHash();
+    if (patch) {
+      updateSetting(patch);
+      notify('Settings imported from setup link');
+    }
+  }, [updateSetting, notify]);
 
   // Probe local server.mjs media/ folder once (silently ignored on static CDN hosts)
   useEffect(() => {
@@ -288,6 +298,7 @@ export function App() {
               onUpdateSetting={updateSetting}
               onResetSettings={handleResetSettings}
               onClearLibrary={handleClearLibrary}
+              onNotify={notify}
             />
           )}
         </main>

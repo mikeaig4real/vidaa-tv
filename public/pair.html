@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <title>VIDAA TV — Phone Setup &amp; Pairing</title>
+  <style type="text/css">
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 40px 16px;
+      background: #090a0d;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.4;
+    }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 0 0 4px 0; }
+    .sub { color: #9ca3af; font-size: 13px; margin: 0 0 18px 0; }
+    .card {
+      background: #12141a;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin: 10px 0 4px 0;
+    }
+    label:first-child { margin-top: 0; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: #1a1e26;
+      color: #ffffff;
+      font-size: 14px;
+    }
+    .btn {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      margin-top: 12px;
+      cursor: pointer;
+    }
+    .btn-primary { background: #ffffff; color: #090a0d; }
+    .btn-secondary { background: #232732; color: #ffffff; border: 1px solid rgba(255,255,255,0.16); }
+    .status {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+    }
+    .status-ok { display: block; background: rgba(34,197,94,0.16); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .status-err { display: block; background: rgba(220,38,38,0.18); color: #fca5a5; border: 1px solid rgba(220,38,38,0.4); }
+    .hint { font-size: 12px; color: #9ca3af; margin-top: 8px; }
+    .link-out {
+      width: 100%;
+      height: 76px;
+      margin-top: 8px;
+      font-family: "Courier New", monospace;
+      font-size: 12px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>VIDAA TV Setup</h1>
+    <p class="sub">Paste keys once on your phone instead of typing on the TV remote. Nothing is written to disk or git.</p>
+
+    <div class="card">
+      <label for="code">4-Digit TV Pairing Code</label>
+      <input id="code" type="text" maxlength="6" placeholder="e.g. 4821" inputmode="numeric">
+
+      <label for="tmdbKey">TMDB v3 API Key</label>
+      <input id="tmdbKey" type="text" placeholder="Optional — paste v3 API key">
+
+      <label for="jellyfinUrl">Jellyfin Server URL</label>
+      <input id="jellyfinUrl" type="url" placeholder="Optional — http://10.138.193.144:8096">
+
+      <label for="jellyfinApiKey">Jellyfin API Key</label>
+      <input id="jellyfinApiKey" type="text" placeholder="Optional">
+
+      <label for="localBaseUrl">Local server.mjs URL</label>
+      <input id="localBaseUrl" type="url" placeholder="Optional — http://10.138.193.144:8088">
+
+      <label for="catalogMode">Catalog Source</label>
+      <select id="catalogMode">
+        <option value="auto">Auto (Jellyfin -&gt; TMDB -&gt; Demo)</option>
+        <option value="tmdb">TMDB v3</option>
+        <option value="jellyfin">Jellyfin</option>
+        <option value="mock">Offline Demo</option>
+      </select>
+
+      <label for="preferredBackend">Default Playback Backend</label>
+      <select id="preferredBackend">
+        <option value="open-hls">Open HLS (Mux)</option>
+        <option value="local">Local server.mjs (media/)</option>
+        <option value="jellyfin">Jellyfin (HLS / Direct)</option>
+        <option value="demo-mp4">Direct MP4</option>
+      </select>
+
+      <button type="button" class="btn btn-primary" id="send-btn">Send to TV (LAN)</button>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="card">
+      <label for="targetUrl">Generate One-Time <code>#setup=</code> Link (for GitHub / Cloudflare Pages)</label>
+      <input id="targetUrl" type="url" value="https://mikeaig4real.github.io/vidaa-tv/">
+      <button type="button" class="btn btn-secondary" id="gen-btn">Generate #setup Link</button>
+      <textarea id="link-out" class="link-out" readonly></textarea>
+      <button type="button" class="btn btn-secondary" id="copy-btn" style="display:none;">Copy Link</button>
+      <div class="hint">Because secrets sit after <code>#</code>, browsers never send them to GitHub or Cloudflare servers. Opening the link once on the TV saves to <code>localStorage</code> and wipes the URL bar.</div>
+    </div>
+  </div>
+
+  <script type="text/javascript">
+    (function () {
+      function byId(id) { return document.getElementById(id); }
+      function setStatus(ok, msg) {
+        var el = byId('status');
+        el.className = 'status ' + (ok ? 'status-ok' : 'status-err');
+        el.innerHTML = msg;
+      }
+      function readForm() {
+        var obj = {};
+        var fields = ['tmdbKey', 'jellyfinUrl', 'jellyfinApiKey', 'localBaseUrl', 'catalogMode', 'preferredBackend'];
+        var i, val;
+        for (i = 0; i < fields.length; i++) {
+          val = (byId(fields[i]).value || '').replace(/^\s+|\s+$/g, '');
+          if (val) obj[fields[i]] = val;
+        }
+        return obj;
+      }
+      function toBase64Url(str) {
+        var utf8 = unescape(encodeURIComponent(str));
+        return btoa(utf8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      // Auto-fill ?code= from URL
+      var m = /[?&]code=([0-9]{4,6})/.exec(window.location.search || '');
+      if (m) byId('code').value = m[1];
+
+      byId('send-btn').onclick = function () {
+        var code = (byId('code').value || '').replace(/\s+/g, '');
+        if (!/^[0-9]{4,6}$/.test(code)) {
+          setStatus(false, 'Enter the 4-digit pairing code shown on your TV.');
+          return;
+        }
+        var settings = readForm();
+        if (!settings.tmdbKey && !settings.jellyfinUrl && !settings.localBaseUrl && !settings.jellyfinApiKey) {
+          setStatus(false, 'Paste at least one key or server URL first.');
+          return;
+        }
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/pair', true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              setStatus(true, 'Sent! Your TV will apply it within 2 seconds (kept in RAM only, then wiped).');
+            } else {
+              setStatus(false, 'Failed (HTTP ' + xhr.status + '). Make sure server.mjs is running.');
+            }
+          }
+        };
+        xhr.onerror = function () {
+          setStatus(false, 'Network error. Are phone and PC on the same hotspot/Wi-Fi?');
+        };
+        xhr.send(JSON.stringify({ code: code, settings: settings }));
+      };
+
+      byId('gen-btn').onclick = function () {
+        var base = (byId('targetUrl').value || '').replace(/^\s+|\s+$/g, '').split('#')[0];
+        if (!base) return;
+        var payload = toBase64Url(JSON.stringify(readForm()));
+        var out = byId('link-out');
+        out.value = base + '#setup=' + payload;
+        out.style.display = 'block';
+        byId('copy-btn').style.display = 'block';
+      };
+
+      byId('copy-btn').onclick = function () {
+        var out = byId('link-out');
+        out.focus();
+        out.select();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(out.value);
+          } else {
+            document.execCommand('copy');
+          }
+          setStatus(true, 'Setup link copied! Open it once in the TV browser.');
+        } catch (e) {
+          setStatus(true, 'Long-press the text box above to copy the link.');
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

@@ -12,8 +12,40 @@ const PORT = Number(process.env.PORT) || 8088;
 const DIST_DIR = path.join(__dirname, 'dist');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MEDIA_DIR = path.join(__dirname, 'media');
+const LOCAL_CONFIG_FILE = path.join(__dirname, 'config.local.json');
 const LOG_DIR = path.join(__dirname, 'logs');
 const LOG_FILE = path.join(LOG_DIR, 'probe-events.jsonl');
+
+// In-memory single-use LAN pairing sessions (5-min TTL, never written to disk)
+const PAIR_TTL_MS = 5 * 60 * 1000;
+const pairSessions = new Map();
+const ALLOWED_SETTING_KEYS = new Set([
+  'tmdbKey', 'jellyfinUrl', 'jellyfinApiKey', 'jellyfinUserId',
+  'localBaseUrl', 'catalogMode', 'preferredBackend',
+  'includeTestMatrix', 'autoplayNext', 'telemetry'
+]);
+
+function prunePairSessions() {
+  const now = Date.now();
+  for (const [code, entry] of pairSessions.entries()) {
+    if (now > entry.expiresAt) pairSessions.delete(code);
+  }
+}
+
+function sanitizeSettings(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const key of ALLOWED_SETTING_KEYS) {
+    if (raw[key] !== undefined && raw[key] !== null) {
+      if (key === 'includeTestMatrix' || key === 'autoplayNext' || key === 'telemetry') {
+        out[key] = !!raw[key];
+      } else {
+        out[key] = String(raw[key]).trim();
+      }
+    }
+  }
+  return out;
+}
 
 fs.mkdirSync(LOG_DIR, { recursive: true });
 fs.mkdirSync(MEDIA_DIR, { recursive: true });
@@ -160,6 +192,95 @@ function handleLog(req, res) {
     res.writeHead(500);
     res.end(JSON.stringify({ ok: false, error: err.message }));
   });
+}
+
+function handlePairPost(req, res) {
+  setNoCacheHeaders(res);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  prunePairSessions();
+
+  const chunks = [];
+  let total = 0;
+  req.on('data', (c) => { total += c.length; if (total <= 16384) chunks.push(c); });
+  req.on('end', () => {
+    try {
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+      const code = String(body.code || '').trim();
+      if (!/^[0-9]{4,6}$/.test(code)) {
+        res.writeHead(400);
+        res.end(JSON.stringify({ ok: false, error: 'Invalid code' }));
+        return;
+      }
+      const settings = sanitizeSettings(body.settings);
+      pairSessions.set(code, { settings, expiresAt: Date.now() + PAIR_TTL_MS });
+      console.log(`[${new Date().toISOString()}] PAIR stored for code ${code} (${Object.keys(settings).join(', ')})`);
+      res.writeHead(200);
+      res.end(JSON.stringify({ ok: true }));
+    } catch {
+      res.writeHead(400);
+      res.end(JSON.stringify({ ok: false, error: 'Invalid JSON' }));
+    }
+  });
+}
+
+function handlePairGet(req, res, url) {
+  setNoCacheHeaders(res);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  prunePairSessions();
+
+  const code = String(url.searchParams.get('code') || '').trim();
+  if (!/^[0-9]{4,6}$/.test(code)) {
+    res.writeHead(400);
+    res.end(JSON.stringify({ ok: false, error: 'Invalid code' }));
+    return;
+  }
+  const entry = pairSessions.get(code);
+  if (!entry) {
+    res.writeHead(200);
+    res.end(JSON.stringify({ ok: true, pending: true }));
+    return;
+  }
+  // Single-use: wipe immediately after TV reads it
+  pairSessions.delete(code);
+  console.log(`[${new Date().toISOString()}] PAIR consumed by TV for code ${code}`);
+  res.writeHead(200);
+  res.end(JSON.stringify({ ok: true, pending: false, settings: entry.settings }));
+}
+
+function handleLocalConfig(req, res) {
+  setNoCacheHeaders(res);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (!fs.existsSync(LOCAL_CONFIG_FILE)) {
+    res.writeHead(404);
+    res.end(JSON.stringify({ ok: false, error: 'config.local.json not found' }));
+    return;
+  }
+  try {
+    const raw = JSON.parse(fs.readFileSync(LOCAL_CONFIG_FILE, 'utf8'));
+    const settings = sanitizeSettings(raw);
+    console.log(`[${new Date().toISOString()}] LOCAL_CONFIG imported (${Object.keys(settings).join(', ')})`);
+    res.writeHead(200);
+    res.end(JSON.stringify({ ok: true, settings }));
+  } catch (err) {
+    res.writeHead(500);
+    res.end(JSON.stringify({ ok: false, error: err.message }));
+  }
+}
+
+function handleServerInfo(req, res) {
+  setNoCacheHeaders(res);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.writeHead(200);
+  res.end(JSON.stringify({
+    ok: true,
+    port: PORT,
+    lanIps: getLanIpv4Addresses().map((x) => x.address),
+    hasLocalConfig: fs.existsSync(LOCAL_CONFIG_FILE)
+  }));
 }
 
 function handleMediaList(req, res) {
@@ -314,6 +435,26 @@ const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.writeHead(200);
     res.end(JSON.stringify({ ok: true, time: new Date().toISOString() }));
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/info') {
+    handleServerInfo(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/local-config') {
+    handleLocalConfig(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/pair') {
+    handlePairPost(req, res);
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/pair') {
+    handlePairGet(req, res, url);
     return;
   }
 

@@ -1,0 +1,10 @@
+{
+  "tmdbKey": "",
+  "jellyfinUrl": "",
+  "jellyfinApiKey": "",
+  "jellyfinUserId": "",
+  "localBaseUrl": "",
+  "catalogMode": "auto",
+  "preferredBackend": "open-hls",
+  "includeTestMatrix": false
+}

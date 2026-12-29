@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ConfirmModal } from '../components/ConfirmModal.jsx';
+import { fetchLocalConfig, fetchServerInfo, generatePairCode, pollPairingCode } from '../services/configBridge.js';
 import { KEYS, isBackKey } from '../tv/keys.js';
 import { useRemoteKeys } from '../tv/useRemoteKeys.js';
 
@@ -27,13 +28,76 @@ export function SettingsView({
   onFocusNav,
   onUpdateSetting,
   onResetSettings,
-  onClearLibrary
+  onClearLibrary,
+  onNotify
 }) {
   const [idx, setIdx] = useState(0);
-  const [modalMode, setModalMode] = useState(null); // null | 'clear' | 'reset'
+  const [modalMode, setModalMode] = useState(null); // null | 'clear' | 'reset' | 'pair'
   const [modalFocus, setModalFocus] = useState(0);
+  const [pairCode, setPairCode] = useState('');
+  const [pairUrl, setPairUrl] = useState('');
+  const [pairStatus, setPairStatus] = useState('Waiting for phone...');
   const scrollerRef = useRef(null);
   const listRef = useRef(null);
+
+  const pairBase = (settings.localBaseUrl || '').replace(/\/+$/, '');
+
+  // Poll server.mjs every 2s while pairing modal is open
+  useEffect(() => {
+    if (modalMode !== 'pair' || !pairCode) return undefined;
+    let cancelled = false;
+    setPairStatus('Waiting for phone...');
+
+    fetchServerInfo(pairBase)
+      .then((info) => {
+        if (cancelled) return;
+        const host = pairBase || (info && info.lanIps && info.lanIps[0] ? `http://${info.lanIps[0]}:${info.port || 8088}` : window.location.origin);
+        setPairUrl(`${host}/pair.html?code=${pairCode}`);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          const fallbackHost = pairBase || window.location.origin;
+          setPairUrl(`${fallbackHost}/pair.html?code=${pairCode}`);
+        }
+      });
+
+    const timer = setInterval(() => {
+      pollPairingCode(pairBase, pairCode)
+        .then((patch) => {
+          if (cancelled || !patch) return;
+          onUpdateSetting(patch);
+          setModalMode(null);
+          if (onNotify) onNotify('Settings received from phone!');
+        })
+        .catch(() => {
+          if (!cancelled) setPairStatus('Cannot reach server.mjs — check Local server URL');
+        });
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [modalMode, pairCode, pairBase, onUpdateSetting, onNotify]);
+
+  function openPairModal() {
+    const code = generatePairCode();
+    setPairCode(code);
+    setPairUrl(`${pairBase || window.location.origin}/pair.html?code=${code}`);
+    setModalMode('pair');
+    setModalFocus(0);
+  }
+
+  function handleImportFromPc() {
+    fetchLocalConfig(pairBase)
+      .then((patch) => {
+        onUpdateSetting(patch);
+        if (onNotify) onNotify('Imported settings from config.local.json');
+      })
+      .catch((err) => {
+        if (onNotify) onNotify(err && err.message ? err.message : 'Import failed');
+      });
+  }
 
   function cycleCatalog() {
     const cur = CATALOG_MODES.indexOf(settings.catalogMode || 'auto');
@@ -52,6 +116,20 @@ export function SettingsView({
   }
 
   const rows = [
+    {
+      id: 'pairPhone',
+      label: 'Pair from phone (LAN — zero typing)',
+      desc: 'Open pair.html on your phone to paste TMDB / Jellyfin keys straight to this TV.',
+      value: 'Pair now',
+      action: openPairModal
+    },
+    {
+      id: 'importPc',
+      label: 'Import from PC (config.local.json)',
+      desc: 'One-click import of git-ignored config.local.json served by server.mjs.',
+      value: 'Import',
+      action: handleImportFromPc
+    },
     {
       id: 'catalogMode',
       label: 'Catalog source',
@@ -154,14 +232,15 @@ export function SettingsView({
     const viewTop = scroller.scrollTop + 92;
     const viewBottom = scroller.scrollTop + scroller.clientHeight - 86;
     const maxScroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    if (top < viewTop) {
-      scroller.scrollTop = Math.max(0, top - 98);
-    } else if (bottom > viewBottom) {
-      scroller.scrollTop = Math.min(maxScroll, bottom - scroller.clientHeight + 92);
-    }
+    if (top < viewTop) scroller.scrollTop = Math.max(0, top - 98);
+    else if (bottom > viewBottom) scroller.scrollTop = Math.min(maxScroll, bottom - scroller.clientHeight + 92);
   }, [idx]);
 
   useRemoteKeys((e, kc) => {
+    if (modalMode === 'pair') {
+      if (kc === KEYS.OK || isBackKey(kc)) { setModalMode(null); e.preventDefault(); }
+      return;
+    }
     if (modalMode) {
       if (kc === KEYS.UP) setModalFocus((f) => Math.max(-1, f - 1));
       else if (kc === KEYS.DOWN) setModalFocus((f) => Math.min(1, f + 1));
@@ -217,6 +296,27 @@ export function SettingsView({
           </button>
         ))}
       </div>
+
+      {modalMode === 'pair' ? (
+        <div class="modal-backdrop" onClick={() => setModalMode(null)}>
+          <div class="modal-card glass-surface glass-static" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Pair from phone">
+            <h2 class="drawer-title" style={{ marginBottom: '6px' }}>Pair from phone</h2>
+            <p class="modal-copy" style={{ marginBottom: '12px' }}>
+              Open this URL on your phone (same Wi-Fi/hotspot), paste your keys, and tap <strong>Send to TV</strong>:
+            </p>
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#181b21', border: '1px solid rgba(255,255,255,0.14)', textAlign: 'center', marginBottom: '12px' }}>
+              <div style={{ fontSize: '36px', fontWeight: '800', letterSpacing: '6px', color: '#ffffff' }}>{pairCode}</div>
+              <div style={{ fontSize: '12px', color: '#93c5fd', wordBreak: 'break-all', marginTop: '6px' }}>{pairUrl}</div>
+            </div>
+            <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.65)', marginBottom: '14px', textAlign: 'center' }}>
+              {pairStatus}
+            </div>
+            <button type="button" class="pill-btn pill-btn--primary is-focused" style={{ width: '100%' }} onClick={() => setModalMode(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {modalMode === 'reset' ? (
         <ConfirmModal

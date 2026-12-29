@@ -5,3 +5,4 @@ media/
 .env
 .env.local
 .env.*.local
+config.local.json
