@@ -24,6 +24,8 @@ export function SettingsView({
   settings,
   activeCatalogLabel,
   localCount,
+  remoteCode,
+  remoteConnected,
   isNavFocused,
   onFocusNav,
   onUpdateSetting,
@@ -32,7 +34,7 @@ export function SettingsView({
   onNotify
 }) {
   const [idx, setIdx] = useState(0);
-  const [modalMode, setModalMode] = useState(null); // null | 'clear' | 'reset' | 'pair'
+  const [modalMode, setModalMode] = useState(null); // null | 'clear' | 'reset' | 'pair' | 'remote'
   const [modalFocus, setModalFocus] = useState(0);
   const [pairCode, setPairCode] = useState('');
   const [pairUrl, setPairUrl] = useState('');
@@ -116,6 +118,23 @@ export function SettingsView({
   }
 
   const rows = [
+    {
+      id: 'phoneRemote',
+      label: 'Phone / Laptop Live Remote',
+      desc: `Code: ${remoteCode || '----'} · Live Search typing + touch D-pad via /remote.html`,
+      value: remoteConnected ? 'Connected ●' : 'Ready',
+      action: () => {
+        fetchServerInfo(pairBase)
+          .then((info) => {
+            const host = pairBase || (info && info.lanIps && info.lanIps[0] ? `http://${info.lanIps[0]}:${info.port || 8088}` : window.location.origin);
+            setPairUrl(`${host}/remote.html?code=${remoteCode}`);
+          })
+          .catch(() => {
+            setPairUrl(`${pairBase || window.location.origin}/remote.html?code=${remoteCode}`);
+          });
+        setModalMode('remote');
+      }
+    },
     {
       id: 'pairPhone',
       label: 'Pair from phone (LAN — zero typing)',
@@ -237,7 +256,7 @@ export function SettingsView({
   }, [idx]);
 
   useRemoteKeys((e, kc) => {
-    if (modalMode === 'pair') {
+    if (modalMode === 'pair' || modalMode === 'remote') {
       if (kc === KEYS.OK || isBackKey(kc)) { setModalMode(null); e.preventDefault(); }
       return;
     }
@@ -296,6 +315,27 @@ export function SettingsView({
           </button>
         ))}
       </div>
+
+      {modalMode === 'remote' ? (
+        <div class="modal-backdrop" onClick={() => setModalMode(null)}>
+          <div class="modal-card glass-surface glass-static" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Phone or Laptop Remote">
+            <h2 class="drawer-title" style={{ marginBottom: '6px' }}>Phone / Laptop Remote</h2>
+            <p class="modal-copy" style={{ marginBottom: '12px' }}>
+              Open this URL on your phone or laptop for live Search typing, D-pad, and media controls:
+            </p>
+            <div style={{ padding: '12px', borderRadius: '8px', background: '#181b21', border: '1px solid rgba(255,255,255,0.14)', textAlign: 'center', marginBottom: '12px' }}>
+              <div style={{ fontSize: '36px', fontWeight: '800', letterSpacing: '6px', color: '#ffffff' }}>{remoteCode}</div>
+              <div style={{ fontSize: '12px', color: '#93c5fd', wordBreak: 'break-all', marginTop: '6px' }}>{pairUrl}</div>
+            </div>
+            <div style={{ fontSize: '12px', color: remoteConnected ? '#4ade80' : 'rgba(255,255,255,0.65)', marginBottom: '14px', textAlign: 'center' }}>
+              {remoteConnected ? 'Live bridge connected — ready to type!' : 'Waiting for server.mjs live stream...'}
+            </div>
+            <button type="button" class="pill-btn pill-btn--primary is-focused" style={{ width: '100%' }} onClick={() => setModalMode(null)}>
+              Close
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {modalMode === 'pair' ? (
         <div class="modal-backdrop" onClick={() => setModalMode(null)}>

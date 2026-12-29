@@ -12,6 +12,7 @@ import { SettingsView } from './views/SettingsView.jsx';
 import { createCatalog, getCatalog } from './services/catalog/index.js';
 import { fetchLocalMediaList } from './services/player/jellyfin.js';
 import { consumeSetupHash } from './services/configBridge.js';
+import { connectRemoteBridge, getOrCreateRemoteCode } from './services/remoteBridge.js';
 import { useLibrary } from './state/useLibrary.js';
 import { useSettings } from './state/useSettings.js';
 import { useRouter } from './state/useRouter.js';
@@ -33,6 +34,9 @@ export function App() {
   const [navIndex, setNavIndex] = useState(1); // Default highlight slot: 'Home'
   const [heroItem, setHeroItem] = useState(() => getCatalog().getAllItems()[0] || null);
   const [appToast, setAppToast] = useState('');
+  const [remoteCode] = useState(() => getOrCreateRemoteCode());
+  const [remoteConnected, setRemoteConnected] = useState(false);
+  const [remoteQuery, setRemoteQuery] = useState(null);
   const toastTimerRef = useRef(null);
 
   const notify = useCallback((msg) => {
@@ -49,6 +53,24 @@ export function App() {
       notify('Settings imported from setup link');
     }
   }, [updateSetting, notify]);
+
+  // Live SSE phone/laptop remote bridge (typing, D-pad, media keys, tab jumps)
+  useEffect(() => {
+    const base = settings.localBaseUrl || '';
+    const conn = connectRemoteBridge(base, remoteCode, {
+      onStatus: setRemoteConnected,
+      onTab: (tab) => handleSelectTab(tab),
+      onSettings: (patch) => {
+        updateSetting(patch);
+        notify('Settings updated from remote');
+      },
+      onText: (value, mode) => {
+        setRemoteQuery({ value, mode, seq: Date.now() });
+        router.selectTab('search');
+      }
+    });
+    return () => conn.close();
+  }, [settings.localBaseUrl, remoteCode]);
 
   // Probe local server.mjs media/ folder once (silently ignored on static CDN hosts)
   useEffect(() => {
@@ -283,6 +305,7 @@ export function App() {
             <SearchView
               catalog={catalog}
               progressMap={progressMap}
+              remoteQuery={remoteQuery}
               isNavFocused={isNavFocused}
               onFocusNav={() => setIsNavFocused(true)}
               onOpenDetail={router.openDetail}
@@ -293,6 +316,8 @@ export function App() {
               settings={settings}
               activeCatalogLabel={catalog.label || 'Demo'}
               localCount={localEntries.length}
+              remoteCode={remoteCode}
+              remoteConnected={remoteConnected}
               isNavFocused={isNavFocused}
               onFocusNav={() => setIsNavFocused(true)}
               onUpdateSetting={updateSetting}

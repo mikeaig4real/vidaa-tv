@@ -19,6 +19,9 @@ const LOG_FILE = path.join(LOG_DIR, 'probe-events.jsonl');
 // In-memory single-use LAN pairing sessions (5-min TTL, never written to disk)
 const PAIR_TTL_MS = 5 * 60 * 1000;
 const pairSessions = new Map();
+// Live SSE remote listeners keyed by 4-6 digit code
+const remoteClients = new Map();
+const ALLOWED_REMOTE_TABS = new Set(['home', 'movies', 'shows', 'mylist', 'search', 'settings']);
 const ALLOWED_SETTING_KEYS = new Set([
   'tmdbKey', 'jellyfinUrl', 'jellyfinApiKey', 'jellyfinUserId',
   'localBaseUrl', 'catalogMode', 'preferredBackend',
@@ -270,6 +273,97 @@ function handleLocalConfig(req, res) {
   }
 }
 
+function handleRemoteStream(req, res, url) {
+  const code = String(url.searchParams.get('code') || '').trim();
+  if (!/^[0-9]{4,6}$/.test(code)) {
+    res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ ok: false, error: 'Invalid code' }));
+    return;
+  }
+
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-store',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+    'Access-Control-Allow-Origin': '*'
+  });
+  res.write(': connected\n\n');
+
+  let set = remoteClients.get(code);
+  if (!set) {
+    set = new Set();
+    remoteClients.set(code, set);
+  }
+  set.add(res);
+  console.log(`[${new Date().toISOString()}] REMOTE TV connected code=${code} (listeners=${set.size})`);
+
+  const ping = setInterval(() => {
+    try { res.write(': ping\n\n'); } catch {}
+  }, 20000);
+
+  req.on('close', () => {
+    clearInterval(ping);
+    const cur = remoteClients.get(code);
+    if (cur) {
+      cur.delete(res);
+      if (cur.size === 0) remoteClients.delete(code);
+    }
+  });
+}
+
+function handleRemoteSend(req, res) {
+  setNoCacheHeaders(res);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Access-Control-Allow-Origin', '*');
+
+  const chunks = [];
+  let total = 0;
+  req.on('data', (c) => { total += c.length; if (total <= 16384) chunks.push(c); });
+  req.on('end', () => {
+    try {
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+      const code = String(body.code || '').trim();
+      if (!/^[0-9]{4,6}$/.test(code)) {
+        res.writeHead(400);
+        res.end(JSON.stringify({ ok: false, error: 'Invalid code' }));
+        return;
+      }
+
+      let msg = null;
+      if (body.action === 'key' && Number(body.keyCode) > 0) {
+        msg = { action: 'key', keyCode: Number(body.keyCode) };
+      } else if (body.action === 'text') {
+        msg = { action: 'text', value: String(body.value || ''), mode: body.mode === 'append' ? 'append' : 'replace' };
+      } else if (body.action === 'tab' && ALLOWED_REMOTE_TABS.has(String(body.tab || ''))) {
+        msg = { action: 'tab', tab: String(body.tab) };
+      } else if (body.action === 'settings' && body.settings) {
+        msg = { action: 'settings', settings: sanitizeSettings(body.settings) };
+      }
+
+      if (!msg) {
+        res.writeHead(400);
+        res.end(JSON.stringify({ ok: false, error: 'Unsupported action' }));
+        return;
+      }
+
+      const listeners = remoteClients.get(code);
+      let count = 0;
+      if (listeners) {
+        const line = `data: ${JSON.stringify(msg)}\n\n`;
+        for (const client of listeners) {
+          try { client.write(line); count += 1; } catch {}
+        }
+      }
+      res.writeHead(200);
+      res.end(JSON.stringify({ ok: true, listeners: count }));
+    } catch {
+      res.writeHead(400);
+      res.end(JSON.stringify({ ok: false, error: 'Invalid JSON' }));
+    }
+  });
+}
+
 function handleServerInfo(req, res) {
   setNoCacheHeaders(res);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -435,6 +529,16 @@ const server = http.createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.writeHead(200);
     res.end(JSON.stringify({ ok: true, time: new Date().toISOString() }));
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/remote/stream') {
+    handleRemoteStream(req, res, url);
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/remote/send') {
+    handleRemoteSend(req, res);
     return;
   }
 

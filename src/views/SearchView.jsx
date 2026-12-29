@@ -19,12 +19,13 @@ const GRID_COLS = 4;
 export function SearchView({
   catalog,
   progressMap,
+  remoteQuery,
   isNavFocused,
   onFocusNav,
   onOpenDetail,
   onHeroChange
 }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(remoteQuery ? remoteQuery.value : '');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [zone, setZone] = useState('osk'); // 'osk' | 'rail' | 'grid'
   const [oskRow, setOskRow] = useState(0);
@@ -33,6 +34,26 @@ export function SearchView({
   const [gridIdx, setGridIdx] = useState(0);
   const scrollerRef = useRef(null);
   const gridRef = useRef(null);
+
+  // Live text updates pushed from phone/laptop remote.html
+  useEffect(() => {
+    if (!remoteQuery) return;
+    if (remoteQuery.mode === 'append') setQuery((q) => q + remoteQuery.value);
+    else setQuery(remoteQuery.value);
+  }, [remoteQuery]);
+
+  // Support clipboard paste from laptop/USB keyboard
+  useEffect(() => {
+    function onPaste(ev) {
+      const txt = ev.clipboardData ? ev.clipboardData.getData('text') : '';
+      if (txt) {
+        setQuery((q) => q + txt.replace(/\r?\n/g, ' '));
+        ev.preventDefault();
+      }
+    }
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQuery(query.trim()), 320);
@@ -114,6 +135,20 @@ export function SearchView({
 
   useRemoteKeys((e, kc) => {
     if (isNavFocused) return;
+
+    // Physical USB / Bluetooth / laptop keyboard typing (leaves Back=8 intact for TV navigation!)
+    if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (kc === 46 && query.length > 0) { // Delete key removes last char
+        setQuery((q) => q.slice(0, -1));
+        e.preventDefault();
+        return;
+      }
+      if (e.key && e.key.length === 1 && kc !== KEYS.OK) {
+        setQuery((q) => q + e.key);
+        e.preventDefault();
+        return;
+      }
+    }
 
     if (zone === 'osk') {
       const row = OSK_ROWS[oskRow];

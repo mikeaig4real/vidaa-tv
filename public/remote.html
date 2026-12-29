@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <title>VIDAA TV — Live Remote &amp; Keyboard</title>
+  <style type="text/css">
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px 14px 36px 14px;
+      background: #090a0d;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+      font-size: 15px;
+    }
+    .wrap { max-width: 440px; margin: 0 auto; }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 20px; margin: 0; }
+    .code-input {
+      width: 92px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: #171a21;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      text-align: center;
+      letter-spacing: 2px;
+    }
+    .card {
+      background: #111318;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #9ca3af;
+      margin: 0 0 8px 0;
+    }
+    .search-box {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: #1a1e26;
+      color: #ffffff;
+      font-size: 16px;
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      margin: 0 -3px;
+    }
+    .tab-btn {
+      flex: 1 0 30%;
+      margin: 3px;
+      padding: 9px 6px;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: #1a1e26;
+      color: #e5e7eb;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-gap: 8px;
+      max-width: 260px;
+      margin: 0 auto 12px auto;
+    }
+    .rbtn {
+      height: 54px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: #1a1e26;
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .rbtn:active { background: #ffffff; color: #090a0d; }
+    .rbtn-ok { background: #ffffff; color: #090a0d; font-size: 16px; }
+    .row {
+      display: flex;
+      margin: 0 -4px 8px -4px;
+    }
+    .row:last-child { margin-bottom: 0; }
+    .row .rbtn {
+      flex: 1;
+      height: 44px;
+      margin: 0 4px;
+      font-size: 13px;
+    }
+    .c-red { background: #b91c1c; border-color: #dc2626; }
+    .c-green { background: #15803d; border-color: #22c55e; }
+    .c-yellow { background: #eab308; border-color: #facc15; color: #090a0d; }
+    .c-blue { background: #1d4ed8; border-color: #3b82f6; }
+    .status { font-size: 12px; color: #9ca3af; margin-top: 8px; min-height: 16px; }
+    .link { color: #38bdf8; text-decoration: none; font-size: 13px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <h1>VIDAA TV Remote</h1>
+      <input id="code" class="code-input" type="text" maxlength="6" inputmode="numeric" placeholder="CODE" aria-label="TV pairing code">
+    </div>
+
+    <div class="card">
+      <div class="label">Live Search Keyboard</div>
+      <input id="search-input" class="search-box" type="text" placeholder="Type to search live on TV...">
+      <div class="row" style="margin-top:8px;">
+        <button type="button" class="rbtn" id="clear-search">Clear Search</button>
+        <button type="button" class="rbtn" id="open-search">Focus Search Tab</button>
+      </div>
+      <div id="status" class="status">Ready — matches TV code in Settings.</div>
+    </div>
+
+    <div class="card">
+      <div class="label">Navigation &amp; Playback</div>
+      <div class="dpad">
+        <div></div>
+        <button type="button" class="rbtn" data-key="38">&#9650;</button>
+        <div></div>
+        <button type="button" class="rbtn" data-key="37">&#9664;</button>
+        <button type="button" class="rbtn rbtn-ok" data-key="13">OK</button>
+        <button type="button" class="rbtn" data-key="39">&#9654;</button>
+        <div></div>
+        <button type="button" class="rbtn" data-key="40">&#9660;</button>
+        <div></div>
+      </div>
+      <div class="row">
+        <button type="button" class="rbtn" data-key="8">Back</button>
+        <button type="button" class="rbtn" data-key="457">INFO</button>
+        <button type="button" class="rbtn" data-key="460">SUB</button>
+      </div>
+      <div class="row">
+        <button type="button" class="rbtn" data-key="412">&#9664;&#9664; -15s</button>
+        <button type="button" class="rbtn" data-key="415">Play</button>
+        <button type="button" class="rbtn" data-key="19">Pause</button>
+        <button type="button" class="rbtn" data-key="417">+15s &#9654;&#9654;</button>
+      </div>
+      <div class="row">
+        <button type="button" class="rbtn c-red" data-key="403">Red</button>
+        <button type="button" class="rbtn c-green" data-key="404">Green</button>
+        <button type="button" class="rbtn c-yellow" data-key="405">Yellow</button>
+        <button type="button" class="rbtn c-blue" data-key="406">Blue</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="label">Jump to Tab</div>
+      <div class="tabs">
+        <button type="button" class="tab-btn" data-tab="home">Home</button>
+        <button type="button" class="tab-btn" data-tab="movies">Movies</button>
+        <button type="button" class="tab-btn" data-tab="shows">TV Shows</button>
+        <button type="button" class="tab-btn" data-tab="mylist">My List</button>
+        <button type="button" class="tab-btn" data-tab="search">Search</button>
+        <button type="button" class="tab-btn" data-tab="settings">Settings</button>
+      </div>
+    </div>
+
+    <div style="text-align:center; padding-top:4px;">
+      <a class="link" id="pair-link" href="/pair.html">Paste TMDB / Jellyfin API keys &rarr;</a>
+    </div>
+  </div>
+
+  <script type="text/javascript">
+    (function () {
+      function byId(id) { return document.getElementById(id); }
+      var codeInput = byId('code');
+      var searchInput = byId('search-input');
+      var statusEl = byId('status');
+      var pairLink = byId('pair-link');
+      var sendTimer = null;
+
+      function setStatus(msg) { statusEl.innerHTML = msg; }
+
+      function loadCode() {
+        var m = /[?&]code=([0-9]{4,6})/.exec(window.location.search || '');
+        if (m) {
+          codeInput.value = m[1];
+          try { window.localStorage.setItem('vidaa_remote_code', m[1]); } catch (e) {}
+        } else {
+          try {
+            var saved = window.localStorage.getItem('vidaa_remote_code');
+            if (saved) codeInput.value = saved;
+          } catch (e2) {}
+        }
+        updatePairLink();
+      }
+
+      function updatePairLink() {
+        var c = (codeInput.value || '').replace(/\s+/g, '');
+        pairLink.href = c ? ('/pair.html?code=' + encodeURIComponent(c)) : '/pair.html';
+      }
+
+      function send(payload) {
+        var code = (codeInput.value || '').replace(/\s+/g, '');
+        if (!/^[0-9]{4,6}$/.test(code)) {
+          setStatus('Enter the 4-digit code shown in TV Settings first.');
+          return;
+        }
+        try { window.localStorage.setItem('vidaa_remote_code', code); } catch (e) {}
+        payload.code = code;
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/remote/send', true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              var res;
+              try { res = JSON.parse(xhr.responseText); } catch (e2) { res = {}; }
+              setStatus(res.listeners > 0 ? ('Sent to ' + res.listeners + ' TV screen(s).') : 'No TV connected to code ' + code + ' yet.');
+            } else {
+              setStatus('Error HTTP ' + xhr.status);
+            }
+          }
+        };
+        xhr.send(JSON.stringify(payload));
+      }
+
+      codeInput.oninput = updatePairLink;
+
+      searchInput.onfocus = function () {
+        send({ action: 'tab', tab: 'search' });
+      };
+      searchInput.oninput = function () {
+        if (sendTimer) clearTimeout(sendTimer);
+        sendTimer = setTimeout(function () {
+          send({ action: 'text', value: searchInput.value || '', mode: 'replace' });
+        }, 80);
+      };
+      byId('clear-search').onclick = function () {
+        searchInput.value = '';
+        send({ action: 'text', value: '', mode: 'replace' });
+      };
+      byId('open-search').onclick = function () {
+        send({ action: 'tab', tab: 'search' });
+        searchInput.focus();
+      };
+
+      var btns = document.getElementsByTagName('button');
+      var i, btn;
+      for (i = 0; i < btns.length; i++) {
+        btn = btns[i];
+        (function (el) {
+          var kc = el.getAttribute('data-key');
+          var tab = el.getAttribute('data-tab');
+          if (kc) {
+            el.onclick = function () { send({ action: 'key', keyCode: Number(kc) }); };
+          } else if (tab) {
+            el.onclick = function () { send({ action: 'tab', tab: tab }); };
+          }
+        })(btn);
+      }
+
+      loadCode();
+    })();
+  </script>
+</body>
+</html>
