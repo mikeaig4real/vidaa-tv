@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>VIDAA Media Test - Test 3</title>
+  <style type="text/css">
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #070b10;
+      color: #eef3f8;
+      font-family: Arial, Helvetica, sans-serif;
+      overflow: hidden;
+    }
+    #app {
+      width: 100%;
+      height: 100%;
+      padding: 28px 48px;
+      display: flex;
+      flex-direction: column;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #1f2b3a;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      flex-shrink: 0;
+    }
+    .title {
+      font-size: 24px;
+      font-weight: bold;
+      color: #ffffff;
+    }
+    .badge {
+      display: inline-block;
+      margin-left: 10px;
+      padding: 3px 10px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #070b10;
+      background: #38bdf8;
+      border-radius: 4px;
+      vertical-align: middle;
+    }
+    .top-right {
+      font-size: 15px;
+      font-weight: bold;
+      color: #cbd5e1;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 4px;
+      margin-left: 6px;
+      background: #334155;
+      color: #ffffff;
+    }
+    .pill-ok { background: #16a34a; }
+    .pill-err { background: #dc2626; }
+    .pill-info { background: #0284c7; }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      margin: 0 -5px 12px -5px;
+      flex-shrink: 0;
+    }
+    .btn {
+      background: #15202e;
+      color: #e2e8f0;
+      border: 2px solid #2b3c52;
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin: 0 5px 8px 5px;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      outline: none;
+    }
+    .btn.focused, .btn:focus {
+      background: #0ea5e9;
+      color: #041018;
+      border-color: #ffffff;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45);
+    }
+    .btn.active-mode {
+      border-color: #4ade80;
+    }
+
+    .stage-wrap {
+      position: relative;
+      flex: 1;
+      background: #000000;
+      border: 2px solid #243347;
+      border-radius: 6px;
+      overflow: hidden;
+      min-height: 300px;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      background: #000000;
+      display: block;
+    }
+    #hud {
+      position: absolute;
+      left: 16px;
+      top: 16px;
+      width: 470px;
+      background: rgba(7, 11, 16, 0.86);
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #e0f2fe;
+      pointer-events: none;
+    }
+    #hud.hidden {
+      display: none;
+    }
+    .hud-title {
+      font-weight: bold;
+      color: #38bdf8;
+      margin-bottom: 4px;
+      font-size: 14px;
+    }
+    .hud-err {
+      color: #fca5a5;
+      font-weight: bold;
+      margin-top: 4px;
+    }
+    #toast {
+      position: absolute;
+      right: 18px;
+      top: 16px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #f8fafc;
+      display: none;
+      pointer-events: none;
+    }
+    .progress-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.16);
+      pointer-events: none;
+    }
+    #progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #38bdf8;
+    }
+
+    .footer {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #94a3b8;
+      flex-shrink: 0;
+    }
+    .key-tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border: 1px solid #334155;
+      border-radius: 3px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 12px;
+      margin: 0 2px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="topbar">
+      <div class="title">
+        VIDAA Media Test
+        <span class="badge">Test 3 (1080p / HLS / Fullscreen)</span>
+      </div>
+      <div class="top-right">
+        <span class="pill pill-info" id="vp-badge">VP: ?</span>
+        <span class="pill" id="hls-badge">hls.js: ?</span>
+        <span class="pill" id="logger-status">Logger: ...</span>
+      </div>
+    </div>
+
+    <div class="controls-row" id="controls-row">
+      <button class="btn focused" data-action="mp4-sintel">1. MP4 HD (Sintel)</button>
+      <button class="btn" data-action="mp4-oceans">2. MP4 (Oceans)</button>
+      <button class="btn" data-action="hls-js">3. HLS via hls.js (Mux)</button>
+      <button class="btn" data-action="hls-native">4. HLS Native (Mux)</button>
+      <button class="btn" data-action="fullscreen">5. Fullscreen</button>
+      <button class="btn" data-action="hud">6. Toggle HUD (INFO)</button>
+      <button class="btn" data-action="back-probe">7. DevProbe</button>
+    </div>
+
+    <div class="stage-wrap" id="stage-wrap">
+      <video id="video" playsinline preload="metadata" crossorigin="anonymous"></video>
+      <div id="hud">
+        <div class="hud-title">PLAYBACK TELEMETRY (INFO=457 to toggle)</div>
+        <div id="hud-body">Ready. Pick a stream above with Left/Right + OK.</div>
+        <div id="hud-err" class="hud-err"></div>
+      </div>
+      <div id="toast"></div>
+      <div class="progress-bar"><div id="progress-fill"></div></div>
+    </div>
+
+    <div class="footer">
+      Remote:
+      <span class="key-tag">Left/Right</span> Select
+      <span class="key-tag">OK</span> Activate / Play-Pause
+      <span class="key-tag">Play 415</span>
+      <span class="key-tag">Pause 19</span>
+      <span class="key-tag">RW 412 (-15s)</span>
+      <span class="key-tag">FF 417 (+15s)</span>
+      <span class="key-tag">Stop 413</span>
+      <span class="key-tag">SUB 460</span>
+      <span class="key-tag">INFO 457</span>
+      <span class="key-tag">Back 8</span>
+    </div>
+  </div>
+
+  <script type="text/javascript" src="/vendor/hls.min.js"></script>
+  <script type="text/javascript">
+    (function () {
+      var LOG_ENDPOINT = '/log';
+      var STREAMS = {
+        'mp4-sintel': {
+          label: 'MP4 HD (Sintel)',
+          url: 'https://media.w3.org/2010/05/sintel/trailer_hd.mp4',
+          mode: 'mp4'
+        },
+        'mp4-oceans': {
+          label: 'MP4 (Oceans)',
+          url: 'https://vjs.zencdn.net/v/oceans.mp4',
+          mode: 'mp4'
+        },
+        'hls-js': {
+          label: 'HLS via hls.js (Mux ABR)',
+          url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+          mode: 'hls-js'
+        },
+        'hls-native': {
+          label: 'HLS Native (Mux)',
+          url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
+          mode: 'hls-native'
+        }
+      };
+
+      var video = document.getElementById('video');
+      var stageWrap = document.getElementById('stage-wrap');
+      var hud = document.getElementById('hud');
+      var hudBody = document.getElementById('hud-body');
+      var hudErr = document.getElementById('hud-err');
+      var toast = document.getElementById('toast');
+      var progressFill = document.getElementById('progress-fill');
+      var loggerStatus = document.getElementById('logger-status');
+      var vpBadge = document.getElementById('vp-badge');
+      var hlsBadge = document.getElementById('hls-badge');
+      var buttons = document.getElementById('controls-row').getElementsByTagName('button');
+
+      var focusIndex = 0;
+      var hlsInstance = null;
+      var currentStreamKey = null;
+      var currentMode = 'idle';
+      var loadStartMs = 0;
+      var startupMs = null;
+      var lastError = '';
+      var lastKey = '-';
+      var toastTimer = null;
+      var hudVisible = true;
+      var heartbeatCount = 0;
+      var subtitleIdx = -1;
+
+      function escapeHtml(s) {
+        return String(s)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      function nowMs() {
+        return (new Date()).getTime();
+      }
+
+      function fmtTime(sec) {
+        if (!sec || isNaN(sec) || !isFinite(sec)) return '0:00';
+        var total = Math.floor(sec);
+        var m = Math.floor(total / 60);
+        var s = total % 60;
+        return m + ':' + (s < 10 ? '0' + s : s);
+      }
+
+      function showToast(msg) {
+        toast.innerHTML = escapeHtml(msg);
+        toast.style.display = 'block';
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toast.style.display = 'none';
+        }, 2200);
+      }
+
+      function setLoggerStatus(ok, text) {
+        loggerStatus.innerHTML = 'Logger: ' + escapeHtml(text);
+        loggerStatus.className = 'pill ' + (ok ? 'pill-ok' : 'pill-err');
+      }
+
+      function postLog(eventName, details) {
+        var payload = {
+          type: 'media_test',
+          eventName: eventName,
+          mode: currentMode,
+          stream: currentStreamKey,
+          details: details || {},
+          clientTime: (new Date()).toISOString ? (new Date()).toISOString() : String(new Date())
+        };
+        var xhr = new XMLHttpRequest();
+        try {
+          xhr.open('POST', LOG_ENDPOINT, true);
+          xhr.setRequestHeader('Content-Type', 'application/json');
+          xhr.timeout = 4000;
+          xhr.onreadystatechange = function () {
+            if (xhr.readyState === 4) {
+              setLoggerStatus(xhr.status >= 200 && xhr.status < 300, xhr.status >= 200 && xhr.status < 300 ? 'OK' : 'HTTP ' + xhr.status);
+            }
+          };
+          xhr.onerror = function () { setLoggerStatus(false, 'ERR'); };
+          xhr.ontimeout = function () { setLoggerStatus(false, 'TIMEOUT'); };
+          xhr.send(JSON.stringify(payload));
+        } catch (err) {
+          setLoggerStatus(false, 'EXC');
+        }
+      }
+
+      function isFullscreenActive() {
+        return !!(document.fullscreenElement || document.webkitFullscreenElement);
+      }
+
+      function getPlaybackStats() {
+        var q = { dropped: null, total: null };
+        try {
+          if (typeof video.getVideoPlaybackQuality === 'function') {
+            var pq = video.getVideoPlaybackQuality();
+            q.dropped = pq.droppedVideoFrames;
+            q.total = pq.totalVideoFrames;
+          }
+        } catch (e) {}
+
+        var bufEnd = 0;
+        try {
+          if (video.buffered && video.buffered.length > 0) {
+            bufEnd = video.buffered.end(video.buffered.length - 1);
+          }
+        } catch (e2) {}
+
+        var hlsInfo = 'n/a';
+        if (hlsInstance && hlsInstance.levels && hlsInstance.levels.length > 0) {
+          var lvlIdx = hlsInstance.currentLevel;
+          if (lvlIdx >= 0 && hlsInstance.levels[lvlIdx]) {
+            var lv = hlsInstance.levels[lvlIdx];
+            hlsInfo = 'L' + lvlIdx + '/' + hlsInstance.levels.length + ' (' + lv.width + 'x' + lv.height + ' @ ' + Math.round((lv.bitrate || 0) / 1000) + 'kbps)';
+          } else {
+            hlsInfo = 'auto (' + hlsInstance.levels.length + ' levels)';
+          }
+        }
+
+        return {
+          currentTime: Math.round((video.currentTime || 0) * 10) / 10,
+          duration: isFinite(video.duration) ? Math.round(video.duration * 10) / 10 : null,
+          videoWidth: video.videoWidth || 0,
+          videoHeight: video.videoHeight || 0,
+          readyState: video.readyState,
+          networkState: video.networkState,
+          paused: video.paused,
+          bufferedEnd: Math.round(bufEnd * 10) / 10,
+          droppedFrames: q.dropped,
+          totalFrames: q.total,
+          fullscreen: isFullscreenActive(),
+          hlsLevel: hlsInfo,
+          startupMs: startupMs,
+          textTracks: video.textTracks ? video.textTracks.length : 0
+        };
+      }
+
+      function renderHud() {
+        var st = getPlaybackStats();
+        var html = '';
+        html += 'Stream: ' + escapeHtml(currentStreamKey ? STREAMS[currentStreamKey].label : '(none)') + ' [' + escapeHtml(currentMode) + ']<br>';
+        html += 'State:  ' + (st.paused ? 'PAUSED' : 'PLAYING') + ' | ready=' + st.readyState + ' net=' + st.networkState + ' | FS=' + st.fullscreen + '<br>';
+        html += 'Time:   ' + fmtTime(st.currentTime) + ' / ' + fmtTime(st.duration) + ' | BufEnd: ' + fmtTime(st.bufferedEnd) + '<br>';
+        html += 'Video:  ' + st.videoWidth + 'x' + st.videoHeight + ' | Startup: ' + (st.startupMs !== null ? st.startupMs + 'ms' : '-') + '<br>';
+        html += 'Frames: total=' + (st.totalFrames !== null ? st.totalFrames : 'n/a') + ' dropped=' + (st.droppedFrames !== null ? st.droppedFrames : 'n/a') + '<br>';
+        html += 'HLS:    ' + escapeHtml(st.hlsLevel) + ' | Tracks: ' + st.textTracks + '<br>';
+        html += 'Key:    ' + escapeHtml(lastKey);
+        hudBody.innerHTML = html;
+        hudErr.innerHTML = lastError ? 'ERROR: ' + escapeHtml(lastError) : '';
+
+        if (st.duration && st.duration > 0) {
+          var pct = Math.min(100, Math.max(0, (st.currentTime / st.duration) * 100));
+          progressFill.style.width = pct + '%';
+        } else {
+          progressFill.style.width = '0%';
+        }
+      }
+
+      function updateFocus(idx) {
+        if (idx < 0) idx = buttons.length - 1;
+        if (idx >= buttons.length) idx = 0;
+        focusIndex = idx;
+        var i;
+        for (i = 0; i < buttons.length; i++) {
+          var cls = buttons[i].className.replace(/\bfocused\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+          if (i === focusIndex) cls += ' focused';
+          buttons[i].className = cls;
+        }
+      }
+
+      function markActiveButton(action) {
+        var i;
+        for (i = 0; i < buttons.length; i++) {
+          var act = buttons[i].getAttribute('data-action');
+          var cls = buttons[i].className.replace(/\bactive-mode\b/g, '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+          if (act === action) cls += ' active-mode';
+          buttons[i].className = cls;
+        }
+      }
+
+      function destroyHls() {
+        if (hlsInstance) {
+          try { hlsInstance.destroy(); } catch (e) {}
+          hlsInstance = null;
+        }
+      }
+
+      function stopPlayback() {
+        destroyHls();
+        try {
+          video.pause();
+          video.removeAttribute('src');
+          video.load();
+        } catch (e) {}
+        startupMs = null;
+        lastError = '';
+        subtitleIdx = -1;
+        renderHud();
+      }
+
+      function loadStream(key) {
+        var cfg = STREAMS[key];
+        if (!cfg) return;
+        stopPlayback();
+        currentStreamKey = key;
+        currentMode = cfg.mode;
+        loadStartMs = nowMs();
+        startupMs = null;
+        lastError = '';
+        heartbeatCount = 0;
+        markActiveButton(key);
+        showToast('Loading ' + cfg.label + '...');
+        postLog('load_start', { url: cfg.url, mode: cfg.mode });
+
+        if (cfg.mode === 'hls-js') {
+          if (typeof window.Hls === 'undefined' || !window.Hls.isSupported()) {
+            lastError = 'Hls.isSupported() is false or hls.min.js failed to load';
+            postLog('error', { source: 'hls-js-check', message: lastError });
+            renderHud();
+            return;
+          }
+          hlsInstance = new window.Hls({
+            enableWorker: true,
+            lowLatencyMode: false
+          });
+          hlsInstance.on(window.Hls.Events.MANIFEST_PARSED, function (ev, data) {
+            postLog('hls_manifest', { levels: data && data.levels ? data.levels.length : 0 });
+            try {
+              var p = video.play();
+              if (p && typeof p['catch'] === 'function') {
+                p['catch'](function (playErr) {
+                  lastError = 'play() rejected: ' + String(playErr);
+                  postLog('error', { source: 'hls-play', message: lastError });
+                  renderHud();
+                });
+              }
+            } catch (e2) {}
+          });
+          hlsInstance.on(window.Hls.Events.LEVEL_SWITCHED, function (ev, data) {
+            postLog('hls_level_switched', { level: data ? data.level : null });
+          });
+          hlsInstance.on(window.Hls.Events.ERROR, function (ev, data) {
+            var msg = (data ? (data.type + '/' + data.details + (data.fatal ? ' [FATAL]' : '')) : 'hls error');
+            if (data && data.fatal) {
+              lastError = msg;
+            }
+            postLog('hls_error', { message: msg, fatal: !!(data && data.fatal) });
+            renderHud();
+          });
+          hlsInstance.loadSource(cfg.url);
+          hlsInstance.attachMedia(video);
+        } else {
+          if (cfg.mode === 'hls-native') {
+            video.removeAttribute('crossorigin');
+          } else {
+            video.setAttribute('crossorigin', 'anonymous');
+          }
+          video.src = cfg.url;
+          video.load();
+          try {
+            var mp = video.play();
+            if (mp && typeof mp['catch'] === 'function') {
+              mp['catch'](function (err) {
+                lastError = 'play() rejected: ' + String(err);
+                postLog('error', { source: 'native-play', message: lastError });
+                renderHud();
+              });
+            }
+          } catch (e3) {}
+        }
+        renderHud();
+      }
+
+      function toggleFullscreen() {
+        try {
+          if (isFullscreenActive()) {
+            if (document.exitFullscreen) {
+              document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              document.webkitExitFullscreen();
+            }
+            showToast('Exit Fullscreen');
+          } else {
+            if (stageWrap.requestFullscreen) {
+              stageWrap.requestFullscreen();
+            } else if (stageWrap.webkitRequestFullscreen) {
+              stageWrap.webkitRequestFullscreen();
+            } else {
+              lastError = 'Fullscreen API unavailable';
+            }
+            showToast('Enter Fullscreen');
+          }
+        } catch (err) {
+          lastError = 'Fullscreen error: ' + String(err);
+          postLog('error', { source: 'fullscreen', message: lastError });
+        }
+        renderHud();
+      }
+
+      function toggleHud() {
+        hudVisible = !hudVisible;
+        hud.className = hudVisible ? '' : 'hidden';
+        showToast(hudVisible ? 'HUD On' : 'HUD Off');
+      }
+
+      function cycleSubtitles() {
+        var tracks = video.textTracks;
+        if (!tracks || tracks.length === 0) {
+          showToast('No subtitle tracks in this stream');
+          postLog('subtitle_toggle', { count: 0 });
+          return;
+        }
+        subtitleIdx = subtitleIdx + 1;
+        if (subtitleIdx >= tracks.length) subtitleIdx = -1;
+        var i;
+        for (i = 0; i < tracks.length; i++) {
+          tracks[i].mode = (i === subtitleIdx) ? 'showing' : 'hidden';
+        }
+        var label = subtitleIdx === -1 ? 'Off' : (tracks[subtitleIdx].label || tracks[subtitleIdx].language || ('Track ' + subtitleIdx));
+        showToast('Subtitles: ' + label);
+        postLog('subtitle_toggle', { count: tracks.length, active: label });
+      }
+
+      function activateAction(action) {
+        if (STREAMS[action]) {
+          loadStream(action);
+        } else if (action === 'fullscreen') {
+          toggleFullscreen();
+        } else if (action === 'hud') {
+          toggleHud();
+        } else if (action === 'back-probe') {
+          stopPlayback();
+          window.location.href = '/probe.html';
+        }
+      }
+
+      // Wire button click handlers (mouse/pointer fallback)
+      (function () {
+        var i;
+        for (i = 0; i < buttons.length; i++) {
+          (function (idx) {
+            buttons[idx].addEventListener('click', function () {
+              updateFocus(idx);
+              activateAction(buttons[idx].getAttribute('data-action'));
+            });
+          })(i);
+        }
+      })();
+
+      // Video events
+      video.addEventListener('loadedmetadata', function () {
+        postLog('loadedmetadata', getPlaybackStats());
+        renderHud();
+      });
+      video.addEventListener('playing', function () {
+        if (startupMs === null && loadStartMs > 0) {
+          startupMs = nowMs() - loadStartMs;
+        }
+        postLog('playing', getPlaybackStats());
+        showToast('Playing (' + (startupMs !== null ? startupMs + 'ms' : '') + ')');
+        renderHud();
+      });
+      video.addEventListener('pause', function () {
+        postLog('pause', getPlaybackStats());
+        renderHud();
+      });
+      video.addEventListener('seeked', function () {
+        postLog('seeked', { currentTime: Math.round((video.currentTime || 0) * 10) / 10 });
+        renderHud();
+      });
+      video.addEventListener('waiting', function () {
+        postLog('waiting', { currentTime: Math.round((video.currentTime || 0) * 10) / 10 });
+      });
+      video.addEventListener('error', function () {
+        var err = video.error;
+        var msg = err ? ('MediaError code=' + err.code + (err.message ? ' ' + err.message : '')) : 'unknown video error';
+        lastError = msg;
+        postLog('video_error', { message: msg, stats: getPlaybackStats() });
+        showToast(msg);
+        renderHud();
+      });
+
+      function onFsChange() {
+        postLog('fullscreenchange', { fullscreen: isFullscreenActive() });
+        renderHud();
+      }
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('webkitfullscreenchange', onFsChange);
+
+      // Remote control key handler (verified NT72671D / Odin 74 keyCodes)
+      window.addEventListener('keydown', function (e) {
+        var kc = e.keyCode || e.which || 0;
+        lastKey = kc + ' (' + (e.key || '') + ')';
+
+        if (kc === 37) { // Left
+          if (isFullscreenActive()) {
+            video.currentTime = Math.max(0, (video.currentTime || 0) - 10);
+            showToast('-10s');
+          } else {
+            updateFocus(focusIndex - 1);
+          }
+          e.preventDefault();
+        } else if (kc === 39) { // Right
+          if (isFullscreenActive()) {
+            video.currentTime = (video.currentTime || 0) + 10;
+            showToast('+10s');
+          } else {
+            updateFocus(focusIndex + 1);
+          }
+          e.preventDefault();
+        } else if (kc === 13) { // OK / Enter
+          if (isFullscreenActive()) {
+            if (video.paused) {
+              try { video.play(); } catch (e1) {}
+              showToast('Play');
+            } else {
+              video.pause();
+              showToast('Pause');
+            }
+          } else {
+            activateAction(buttons[focusIndex].getAttribute('data-action'));
+          }
+          e.preventDefault();
+        } else if (kc === 415) { // MediaPlay
+          try { video.play(); } catch (e2) {}
+          showToast('Play (415)');
+          e.preventDefault();
+        } else if (kc === 19) { // Pause
+          video.pause();
+          showToast('Pause (19)');
+          e.preventDefault();
+        } else if (kc === 412) { // MediaRewind
+          video.currentTime = Math.max(0, (video.currentTime || 0) - 15);
+          showToast('Rewind -15s (412)');
+          e.preventDefault();
+        } else if (kc === 417) { // MediaFastForward
+          video.currentTime = (video.currentTime || 0) + 15;
+          showToast('Forward +15s (417)');
+          e.preventDefault();
+        } else if (kc === 413) { // MediaStop
+          stopPlayback();
+          showToast('Stopped (413)');
+          e.preventDefault();
+        } else if (kc === 457) { // INFO
+          toggleHud();
+          e.preventDefault();
+        } else if (kc === 460) { // SUBTITLE
+          cycleSubtitles();
+          e.preventDefault();
+        } else if (kc === 8) { // Back (Backspace)
+          if (isFullscreenActive()) {
+            toggleFullscreen();
+          } else {
+            showToast('Back (8) - stays in app');
+            postLog('back_pressed', { fullscreen: false });
+          }
+          e.preventDefault();
+        } else if (kc === 403) { // Red
+          toggleFullscreen();
+          e.preventDefault();
+        } else if (kc === 404) { // Green
+          activateAction('hls-js');
+          e.preventDefault();
+        } else if (kc === 405) { // Yellow
+          activateAction('mp4-sintel');
+          e.preventDefault();
+        } else if (kc === 406) { // Blue
+          toggleHud();
+          e.preventDefault();
+        }
+        renderHud();
+      }, true);
+
+      // Update UI once per second; send playback heartbeat every 5s while playing
+      setInterval(function () {
+        if (currentStreamKey) {
+          renderHud();
+          if (!video.paused && video.readyState >= 2) {
+            heartbeatCount += 1;
+            if (heartbeatCount % 5 === 0) {
+              postLog('heartbeat', getPlaybackStats());
+            }
+          }
+        }
+      }, 1000);
+
+      // Init badges & initial log
+      var hlsLoaded = typeof window.Hls !== 'undefined';
+      var hlsSupported = hlsLoaded && typeof window.Hls.isSupported === 'function' && window.Hls.isSupported();
+      vpBadge.innerHTML = 'VP: ' + window.innerWidth + 'x' + window.innerHeight + ' @' + (Math.round((window.devicePixelRatio || 1) * 100) / 100);
+      hlsBadge.innerHTML = 'hls.js: ' + (hlsSupported ? ('OK v' + (window.Hls.version || '?')) : (hlsLoaded ? 'UNSUPPORTED' : 'MISSING'));
+      hlsBadge.className = 'pill ' + (hlsSupported ? 'pill-ok' : 'pill-err');
+
+      postLog('init', {
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        screen: { width: window.screen.width, height: window.screen.height },
+        dpr: window.devicePixelRatio,
+        hlsLoaded: hlsLoaded,
+        hlsSupported: hlsSupported,
+        hlsVersion: hlsLoaded ? window.Hls.version : null
+      });
+      renderHud();
+    })();
+  </script>
+</body>
+</html>

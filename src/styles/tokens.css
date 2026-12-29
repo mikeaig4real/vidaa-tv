@@ -1,0 +1,42 @@
+:root {
+  /* Deep matte cinema palette */
+  --bg: #090a0d;
+  --bg-deep: #000000;
+  --surface: #111318;
+  --surface-elevated: #171a21;
+  --surface-btn: #1e222a;
+
+  /* Hairline borders */
+  --border: rgba(255, 255, 255, 0.12);
+  --border-glass: rgba(255, 255, 255, 0.18);
+  --border-strong: rgba(255, 255, 255, 0.28);
+
+  /* Text */
+  --text: #ffffff;
+  --text-soft: rgba(255, 255, 255, 0.82);
+  --text-muted: rgba(255, 255, 255, 0.60);
+  --text-dim: rgba(255, 255, 255, 0.42);
+
+  /* Accents */
+  --accent: #ffffff;
+  --accent-ink: #090a0d;
+  --brand: #38bdf8;
+  --green: #22c55e;
+
+  /* Radii */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+
+  /* Overscan-safe TV padding */
+  --pad-x: 48px;
+  --topbar-h: 78px;
+  --legend-h: 58px;
+
+  /* Typography */
+  --font: Arial, "Helvetica Neue", Helvetica, sans-serif;
+
+  /* Chrome 74 rounded double focus ring (box-shadow bends around border-radius) */
+  --focus-shadow: 0 0 0 2px #090a0d, 0 0 0 4px #ffffff;
+}

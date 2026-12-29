@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>DevProbe - VIDAA TV Diagnostics</title>
+  <style type="text/css">
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0b0f14;
+      color: #eef3f8;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 16px;
+      line-height: 1.3;
+      overflow: hidden;
+    }
+    #app {
+      width: 100%;
+      height: 100%;
+      padding: 36px 64px;
+    }
+    .header {
+      width: 100%;
+      border-bottom: 2px solid #24303e;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .title {
+      float: left;
+      font-size: 24px;
+      font-weight: bold;
+      color: #ffffff;
+    }
+    .badge {
+      display: inline-block;
+      margin-left: 12px;
+      padding: 3px 12px;
+      font-size: 16px;
+      font-weight: bold;
+      color: #0b0f14;
+      background: #38bdf8;
+      border-radius: 4px;
+      vertical-align: middle;
+    }
+    .status-wrap {
+      float: right;
+      font-size: 16px;
+      font-weight: bold;
+      padding-top: 2px;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 3px 12px;
+      border-radius: 4px;
+      margin-left: 6px;
+      background: #334155;
+      color: #f8fafc;
+    }
+    .status-ok {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .status-err {
+      background: #dc2626;
+      color: #ffffff;
+    }
+    .layout-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .layout-table td {
+      vertical-align: top;
+      padding: 0;
+    }
+    .col-left {
+      width: 60%;
+      padding-right: 12px !important;
+    }
+    .col-right {
+      width: 40%;
+      padding-left: 12px !important;
+    }
+    .panel {
+      background: #141b24;
+      border: 1px solid #263344;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .panel-title {
+      font-size: 14px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #7dd3fc;
+      margin: 0 0 6px 0;
+      border-bottom: 1px solid #222e3d;
+      padding-bottom: 4px;
+    }
+    .mono {
+      font-family: "Courier New", Courier, monospace;
+      font-size: 12px;
+      line-height: 1.24;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #dbeafe;
+    }
+    .kv-list {
+      font-size: 12px;
+      line-height: 1.25;
+    }
+    .kv-row {
+      margin-bottom: 2px;
+      word-break: break-all;
+    }
+    .k {
+      color: #94a3b8;
+      font-weight: bold;
+    }
+    .v-ok {
+      color: #4ade80;
+      font-weight: bold;
+    }
+    .v-no {
+      color: #f87171;
+      font-weight: bold;
+    }
+    .v-maybe {
+      color: #facc15;
+      font-weight: bold;
+    }
+    .key-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 13px;
+    }
+    .key-table th {
+      text-align: left;
+      color: #94a3b8;
+      border-bottom: 1px solid #2a384a;
+      padding: 2px 4px;
+      font-size: 12px;
+    }
+    .key-table td {
+      padding: 3px 4px;
+      border-bottom: 1px solid #1d2734;
+      color: #f1f5f9;
+      word-break: break-word;
+    }
+    .key-empty {
+      color: #94a3b8;
+      font-size: 14px;
+      padding: 8px 0;
+    }
+    .hint {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 6px;
+    }
+    #error-box {
+      display: none;
+      background: #450a0a;
+      border: 1px solid #dc2626;
+      color: #fecaca;
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="header">
+      <div class="title">
+        VIDAA DevProbe
+        <span class="badge" id="build-badge">DevProbe Build: v2</span>
+        <a href="/media-test.html" style="display:inline-block;margin-left:14px;padding:4px 12px;font-size:14px;font-weight:bold;color:#0b0f14;background:#4ade80;border-radius:4px;text-decoration:none;vertical-align:middle;">Open Media Test (Press OK) &rarr;</a>
+      </div>
+      <div class="status-wrap">
+        PC Logger:<span class="status-pill" id="logger-status">Connecting...</span>
+      </div>
+    </div>
+
+    <div id="error-box"></div>
+
+    <table class="layout-table">
+      <tr>
+        <td class="col-left">
+          <div class="panel">
+            <div class="panel-title">Browser &amp; Display</div>
+            <div class="kv-list" id="env-info">Collecting...</div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">Hisense / VIDAA APIs</div>
+            <div class="kv-list" id="hisense-info">Collecting...</div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">Features, Media, MSE, DRM &amp; Storage</div>
+            <div class="kv-list" id="feature-info">Collecting...</div>
+          </div>
+        </td>
+        <td class="col-right">
+          <div class="panel">
+            <div class="panel-title">Remote Key Logger (Last 12 Events)</div>
+            <table class="key-table">
+              <thead>
+                <tr>
+                  <th style="width: 24%;">key</th>
+                  <th style="width: 24%;">code</th>
+                  <th style="width: 14%;">keyCode</th>
+                  <th style="width: 12%;">which</th>
+                  <th style="width: 26%;">time</th>
+                </tr>
+              </thead>
+              <tbody id="key-log-body">
+                <tr>
+                  <td colspan="5" class="key-empty">Waiting for remote button presses...</td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="hint">
+              Press: Up, Down, Left, Right, OK, Red, Green, Yellow, Blue, Play, Pause, Play/Pause, Rewind, Fast Forward, Stop, Exit/Return, and Back last.
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-title">Window Globals (/hisense|vidaa/i, max 60)</div>
+            <div class="mono" id="globals-info">Scanning...</div>
+          </div>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <script type="text/javascript">
+    (function () {
+      var BUILD_LABEL = 'v2';
+      var LOG_ENDPOINT = '/log';
+      var MAX_KEY_ROWS = 12;
+      var MAX_GLOBALS = 60;
+      var keyHistory = [];
+
+      function byId(id) {
+        return document.getElementById(id);
+      }
+
+      function escapeHtml(value) {
+        var s = value === null || typeof value === 'undefined' ? String(value) : String(value);
+        return s
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function pad2(n) {
+        return n < 10 ? '0' + n : String(n);
+      }
+
+      function nowTimeStr() {
+        var d = new Date();
+        return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()) + '.' + d.getMilliseconds();
+      }
+
+      function safeIsoString() {
+        var d = new Date();
+        if (typeof d.toISOString === 'function') {
+          try {
+            return d.toISOString();
+          } catch (e) {}
+        }
+        return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) +
+          'T' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds()) + 'Z';
+      }
+
+      function setLoggerStatus(ok, text) {
+        var el = byId('logger-status');
+        if (!el) return;
+        el.innerHTML = escapeHtml(text || (ok ? 'Connected' : 'Error'));
+        el.className = 'status-pill ' + (ok ? 'status-ok' : 'status-err');
+      }
+
+      function showErrorBox(msg) {
+        var box = byId('error-box');
+        if (!box) return;
+        box.style.display = 'block';
+        box.innerHTML = escapeHtml(msg);
+      }
+
+      function isLikelyExitKey(e) {
+        var kc = e.keyCode || e.which || 0;
+        var k = e.key || '';
+        return kc === 8 || kc === 27 || kc === 461 || kc === 10009 ||
+          k === 'Backspace' || k === 'Escape' || k === 'GoBack' || k === 'BrowserBack';
+      }
+
+      function sendXhr(payload, isSync) {
+        var xhr = new XMLHttpRequest();
+        var body = JSON.stringify(payload);
+        try {
+          xhr.open('POST', LOG_ENDPOINT, !isSync);
+          xhr.setRequestHeader('Content-Type', 'application/json');
+          if (!isSync) {
+            xhr.timeout = 4000;
+            xhr.onreadystatechange = function () {
+              if (xhr.readyState === 4) {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                  setLoggerStatus(true, 'Connected');
+                } else {
+                  setLoggerStatus(false, 'Error (' + xhr.status + ')');
+                }
+              }
+            };
+            xhr.onerror = function () {
+              setLoggerStatus(false, 'Error');
+            };
+            xhr.ontimeout = function () {
+              setLoggerStatus(false, 'Error (timeout)');
+            };
+          }
+          xhr.send(body);
+          if (isSync) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              setLoggerStatus(true, 'Connected');
+            } else {
+              setLoggerStatus(false, 'Error (' + xhr.status + ')');
+            }
+          }
+          return true;
+        } catch (err) {
+          setLoggerStatus(false, 'Error');
+          return false;
+        }
+      }
+
+      function postLog(payload, preferBeacon, forceSyncFallback) {
+        payload.build = BUILD_LABEL;
+        payload.clientTime = safeIsoString();
+        if (preferBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+          try {
+            var jsonStr = JSON.stringify(payload);
+            var sent = false;
+            if (typeof Blob === 'function') {
+              try {
+                var blob = new Blob([jsonStr], { type: 'application/json' });
+                sent = navigator.sendBeacon(LOG_ENDPOINT, blob);
+              } catch (blobErr) {
+                sent = navigator.sendBeacon(LOG_ENDPOINT, jsonStr);
+              }
+            } else {
+              sent = navigator.sendBeacon(LOG_ENDPOINT, jsonStr);
+            }
+            if (sent) {
+              return true;
+            }
+          } catch (beaconErr) {}
+        }
+        return sendXhr(payload, !!forceSyncFallback);
+      }
+
+      window.onerror = function (message, source, lineno, colno) {
+        var text = 'JS Error: ' + message + ' (' + (source || '') + ':' + (lineno || 0) + ':' + (colno || 0) + ')';
+        showErrorBox(text);
+        try {
+          postLog({
+            type: 'error',
+            message: String(message),
+            source: String(source || ''),
+            lineno: lineno || 0,
+            colno: colno || 0
+          }, true, false);
+        } catch (e) {}
+        return false;
+      };
+
+      function safeCallGlobal(name) {
+        var result = { exists: false, type: 'undefined', value: null, error: null };
+        try {
+          var fn = window[name];
+          result.type = typeof fn;
+          if (typeof fn === 'function') {
+            result.exists = true;
+            result.value = fn.call(window);
+          }
+        } catch (err) {
+          result.error = err && err.message ? err.message : String(err);
+        }
+        return result;
+      }
+
+      function safeTypeOf(name) {
+        try {
+          return typeof window[name];
+        } catch (err) {
+          return 'error:' + (err && err.message ? err.message : String(err));
+        }
+      }
+
+      function testAsyncAwait() {
+        try {
+          var fn = new Function('return (async function () { return await 1; });');
+          var res = fn();
+          return typeof res === 'function';
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function safeCssSupports(prop, val) {
+        try {
+          if (window.CSS && typeof window.CSS.supports === 'function') {
+            return !!window.CSS.supports(prop, val);
+          }
+          return false;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function getCookieValue(name) {
+        try {
+          var all = document.cookie || '';
+          if (!all) return null;
+          var parts = all.split(';');
+          var prefix = name + '=';
+          var i;
+          for (i = 0; i < parts.length; i++) {
+            var p = parts[i].replace(/^\s+/, '');
+            if (p.indexOf(prefix) === 0) {
+              return p.substring(prefix.length);
+            }
+          }
+          return null;
+        } catch (err) {
+          return 'error:' + (err && err.message ? err.message : String(err));
+        }
+      }
+
+      function collectHisenseGlobals() {
+        var re = /hisense|vidaa/i;
+        var found = [];
+        var seen = {};
+        var i, name, names, syms, symStr;
+
+        function addMatch(label) {
+          if (found.length >= MAX_GLOBALS) return;
+          if (!seen[label]) {
+            seen[label] = true;
+            found.push(label);
+          }
+        }
+
+        try {
+          if (typeof Object.getOwnPropertyNames === 'function') {
+            names = Object.getOwnPropertyNames(window);
+            for (i = 0; i < names.length; i++) {
+              name = names[i];
+              if (re.test(name)) {
+                addMatch(name + ' (' + safeTypeOf(name) + ')');
+              }
+            }
+          }
+        } catch (err1) {
+          addMatch('getOwnPropertyNames error: ' + String(err1));
+        }
+
+        try {
+          if (typeof Object.getOwnPropertySymbols === 'function') {
+            syms = Object.getOwnPropertySymbols(window);
+            for (i = 0; i < syms.length; i++) {
+              symStr = String(syms[i]);
+              if (re.test(symStr)) {
+                addMatch(symStr + ' (symbol)');
+              }
+            }
+          }
+        } catch (err2) {
+          addMatch('getOwnPropertySymbols error: ' + String(err2));
+        }
+
+        return found;
+      }
+
+      function boolBadge(val) {
+        return val ? '<span class="v-ok">true</span>' : '<span class="v-no">false</span>';
+      }
+
+      function playBadge(val) {
+        var s = String(val || '');
+        if (s === 'probably') return '<span class="v-ok">probably</span>';
+        if (s === 'maybe') return '<span class="v-maybe">maybe</span>';
+        return '<span class="v-no">' + escapeHtml(s || '""') + '</span>';
+      }
+
+      function formatValue(val) {
+        if (val === null || typeof val === 'undefined') {
+          return String(val);
+        }
+        if (typeof val === 'object') {
+          try {
+            return JSON.stringify(val);
+          } catch (e) {
+            return String(val);
+          }
+        }
+        return String(val);
+      }
+
+      function redactIfDeviceId(name, val) {
+        var s = formatValue(val);
+        if (name === 'Hisense_GetDeviceID' && s.length > 8) {
+          return s.substring(0, 4) + '...[redacted]...' + s.substring(s.length - 4);
+        }
+        return s;
+      }
+
+      function collectAndRender() {
+        var env = {
+          userAgent: navigator.userAgent || '',
+          platform: navigator.platform || '',
+          language: navigator.language || '',
+          screen: {
+            width: window.screen ? window.screen.width : null,
+            height: window.screen ? window.screen.height : null
+          },
+          viewport: {
+            width: window.innerWidth,
+            height: window.innerHeight
+          },
+          devicePixelRatio: window.devicePixelRatio,
+          windowOpenType: typeof window.open,
+          windowName: typeof window.name === 'string' ? window.name : '',
+          referrer: typeof document.referrer === 'string' ? document.referrer : ''
+        };
+
+        var engine = {
+          vendor: typeof navigator.vendor === 'string' ? navigator.vendor : String(navigator.vendor),
+          windowChromeType: typeof window.chrome,
+          installTriggerType: typeof window.InstallTrigger,
+          webdriver: typeof navigator.webdriver !== 'undefined' ? navigator.webdriver : null,
+          webkitAppearance: safeCssSupports('-webkit-appearance', 'none'),
+          mozAppearance: safeCssSupports('-moz-appearance', 'none')
+        };
+
+        var envHtml = '';
+        envHtml += '<div class="kv-row"><span class="k">UA:</span> ' + escapeHtml(env.userAgent) + '</div>';
+        envHtml += '<div class="kv-row"><span class="k">Platform / Lang:</span> ' + escapeHtml(env.platform) + ' | ' + escapeHtml(env.language) + '</div>';
+        envHtml += '<div class="kv-row"><span class="k">Screen / VP / DPR:</span> ' +
+          env.screen.width + 'x' + env.screen.height + ' | ' +
+          env.viewport.width + 'x' + env.viewport.height + ' | ' +
+          'DPR=' + escapeHtml(env.devicePixelRatio) + '</div>';
+        envHtml += '<div class="kv-row"><span class="k">Engine:</span> vendor="' + escapeHtml(engine.vendor) +
+          '" | chrome=' + escapeHtml(engine.windowChromeType) +
+          ' | InstallTrigger=' + escapeHtml(engine.installTriggerType) +
+          ' | webdriver=' + escapeHtml(engine.webdriver) +
+          ' | -webkit-app=' + boolBadge(engine.webkitAppearance) +
+          ' | -moz-app=' + boolBadge(engine.mozAppearance) + '</div>';
+        envHtml += '<div class="kv-row"><span class="k">window.open:</span> ' + escapeHtml(env.windowOpenType) +
+          ' | <span class="k">window.name:</span> "' + escapeHtml(env.windowName) + '"' +
+          ' | <span class="k">referrer:</span> "' + escapeHtml(env.referrer) + '"</div>';
+        byId('env-info').innerHTML = envHtml;
+
+        var callNames = [
+          'Hisense_GetFirmWareVersion',
+          'Hisense_GetDeviceID',
+          'Hisense_GetChipSetName',
+          'Hisense_GetCountryCode',
+          'Hisense_GetModelName',
+          'Hisense_GetOSVersion',
+          'Hisense_GetApiVersion',
+          'Hisense_GetCurrentBrowser',
+          'Hisense_GetDeviceInfo',
+          'Hisense_GetPanelResolution',
+          'Hisense_GetResolution',
+          'Hisense_Get4KSupportState',
+          'Hisense_GetSupportForAtmos'
+        ];
+        var hisenseCalls = {};
+        var hisenseHtml = '';
+        var i, cname, res, displayVal;
+        for (i = 0; i < callNames.length; i++) {
+          cname = callNames[i];
+          res = safeCallGlobal(cname);
+          hisenseCalls[cname] = res;
+          hisenseHtml += '<div class="kv-row"><span class="k">' + escapeHtml(cname) + ':</span> ';
+          if (res.error) {
+            hisenseHtml += '<span class="v-no">ERR: ' + escapeHtml(res.error) + '</span>';
+          } else if (res.exists) {
+            displayVal = redactIfDeviceId(cname, res.value);
+            if (displayVal.length > 110) {
+              displayVal = displayVal.substring(0, 107) + '...';
+            }
+            hisenseHtml += '<span class="v-ok">' + escapeHtml(displayVal) + '</span>';
+          } else {
+            hisenseHtml += '<span class="v-no">' + escapeHtml(res.type) + '</span>';
+          }
+          hisenseHtml += '</div>';
+        }
+
+        var checkNames = [
+          'Hisense_installApp',
+          'Hisense_uninstallApp',
+          'Hisense_getAppVersion'
+        ];
+        var hisenseChecks = {};
+        var checkParts = [];
+        for (i = 0; i < checkNames.length; i++) {
+          cname = checkNames[i];
+          hisenseChecks[cname] = safeTypeOf(cname);
+          checkParts.push(escapeHtml(cname) + '=' + escapeHtml(hisenseChecks[cname]));
+        }
+        hisenseHtml += '<div class="kv-row"><span class="k">Checks:</span> ' + checkParts.join(' | ') + '</div>';
+        byId('hisense-info').innerHTML = hisenseHtml;
+
+        var videoEl = null;
+        try {
+          videoEl = document.createElement('video');
+        } catch (vErr) {}
+
+        function canPlay(mime) {
+          try {
+            if (videoEl && typeof videoEl.canPlayType === 'function') {
+              return videoEl.canPlayType(mime);
+            }
+            return 'no-video';
+          } catch (err) {
+            return 'err';
+          }
+        }
+
+        var hasMSE = false;
+        var hasMseFn = false;
+        try {
+          hasMSE = typeof window.MediaSource !== 'undefined';
+          hasMseFn = hasMSE && typeof window.MediaSource.isTypeSupported === 'function';
+        } catch (mseErr) {}
+
+        function mseSupport(mime) {
+          if (!hasMseFn) return false;
+          try {
+            return !!window.MediaSource.isTypeSupported(mime);
+          } catch (err) {
+            return false;
+          }
+        }
+
+        var docEl = document.documentElement;
+        var features = {
+          fetch: typeof window.fetch === 'function',
+          Promise: typeof window.Promise === 'function',
+          asyncAwait: testAsyncAwait(),
+          WebSocket: typeof window.WebSocket === 'function',
+          localStorage: false,
+          serviceWorker: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
+          IntersectionObserver: typeof window.IntersectionObserver === 'function',
+          ResizeObserver: typeof window.ResizeObserver === 'function',
+          cssGrid: safeCssSupports('display', 'grid'),
+          cssVars: safeCssSupports('--x', '1'),
+          requestFullscreen: !!(docEl && typeof docEl.requestFullscreen === 'function'),
+          webkitRequestFullscreen: !!(docEl && typeof docEl.webkitRequestFullscreen === 'function'),
+          fullscreenEnabled: !!document.fullscreenEnabled,
+          webkitFullscreenEnabled: !!document.webkitFullscreenEnabled,
+          requestMediaKeySystemAccess: !!(navigator && typeof navigator.requestMediaKeySystemAccess === 'function')
+        };
+
+        try {
+          features.localStorage = typeof window.localStorage !== 'undefined' && window.localStorage !== null;
+        } catch (lsErr) {
+          features.localStorage = false;
+        }
+
+        var codecs = {
+          h264: canPlay('video/mp4; codecs="avc1.42E01E"'),
+          hevc: canPlay('video/mp4; codecs="hvc1.1.6.L93.B0"'),
+          vp9: canPlay('video/webm; codecs="vp9"'),
+          hls: canPlay('application/vnd.apple.mpegurl')
+        };
+
+        var mse = {
+          available: hasMSE,
+          h264Baseline: mseSupport('video/mp4; codecs="avc1.42E01E, mp4a.40.2"'),
+          h264High1080p: mseSupport('video/mp4; codecs="avc1.640028, mp4a.40.2"'),
+          vp9Opus: mseSupport('video/webm; codecs="vp9, opus"'),
+          hevc: mseSupport('video/mp4; codecs="hev1.1.6.L93.B0"')
+        };
+
+        var storage = {
+          previousFirstSeen: null,
+          currentFirstSeen: null,
+          localStorageError: null,
+          previousCookie: null,
+          currentCookie: null,
+          cookieAllAfter: null,
+          cookieError: null
+        };
+
+        try {
+          storage.previousFirstSeen = window.localStorage.getItem('devprobe_first_seen');
+          if (!storage.previousFirstSeen) {
+            storage.currentFirstSeen = safeIsoString();
+            window.localStorage.setItem('devprobe_first_seen', storage.currentFirstSeen);
+          } else {
+            storage.currentFirstSeen = storage.previousFirstSeen;
+          }
+        } catch (sErr) {
+          storage.localStorageError = sErr && sErr.message ? sErr.message : String(sErr);
+        }
+
+        try {
+          storage.previousCookie = getCookieValue('devprobe_cookie');
+          document.cookie = 'devprobe_cookie=1; max-age=604800; path=/';
+          storage.currentCookie = getCookieValue('devprobe_cookie');
+          storage.cookieAllAfter = document.cookie || '';
+        } catch (cErr) {
+          storage.cookieError = cErr && cErr.message ? cErr.message : String(cErr);
+        }
+
+        var featHtml = '';
+        featHtml += '<div class="kv-row">' +
+          '<span class="k">JS:</span> fetch=' + boolBadge(features.fetch) +
+          ' Promise=' + boolBadge(features.Promise) +
+          ' async=' + boolBadge(features.asyncAwait) +
+          ' WS=' + boolBadge(features.WebSocket) +
+          ' LS=' + boolBadge(features.localStorage) +
+          ' SW=' + boolBadge(features.serviceWorker) + '</div>';
+        featHtml += '<div class="kv-row">' +
+          '<span class="k">DOM/CSS:</span> IO=' + boolBadge(features.IntersectionObserver) +
+          ' RO=' + boolBadge(features.ResizeObserver) +
+          ' grid=' + boolBadge(features.cssGrid) +
+          ' --var=' + boolBadge(features.cssVars) + '</div>';
+        featHtml += '<div class="kv-row">' +
+          '<span class="k">FS/DRM:</span> reqFS=' + boolBadge(features.requestFullscreen) +
+          ' wkReqFS=' + boolBadge(features.webkitRequestFullscreen) +
+          ' fsEn=' + boolBadge(features.fullscreenEnabled) +
+          ' wkFsEn=' + boolBadge(features.webkitFullscreenEnabled) +
+          ' EME=' + boolBadge(features.requestMediaKeySystemAccess) + '</div>';
+        featHtml += '<div class="kv-row">' +
+          '<span class="k">&lt;video&gt;:</span> H264=' + playBadge(codecs.h264) +
+          ' HEVC=' + playBadge(codecs.hevc) +
+          ' VP9=' + playBadge(codecs.vp9) +
+          ' HLS=' + playBadge(codecs.hls) + '</div>';
+        featHtml += '<div class="kv-row">' +
+          '<span class="k">MSE(' + (mse.available ? 'yes' : 'no') + '):</span> ' +
+          'H264B=' + boolBadge(mse.h264Baseline) +
+          ' H264H=' + boolBadge(mse.h264High1080p) +
+          ' VP9+Opus=' + boolBadge(mse.vp9Opus) +
+          ' HEVC=' + boolBadge(mse.hevc) + '</div>';
+        featHtml += '<div class="kv-row">' +
+          '<span class="k">Storage:</span> prevLS=' + escapeHtml(storage.previousFirstSeen || 'null') +
+          ' curLS=' + escapeHtml(storage.currentFirstSeen || 'null') +
+          (storage.localStorageError ? ' <span class="v-no">LS_ERR=' + escapeHtml(storage.localStorageError) + '</span>' : '') +
+          ' | prevCk=' + escapeHtml(storage.previousCookie || 'null') +
+          ' curCk=' + escapeHtml(storage.currentCookie || 'null') + '</div>';
+        byId('feature-info').innerHTML = featHtml;
+
+        var globals = collectHisenseGlobals();
+        byId('globals-info').innerHTML = globals.length > 0
+          ? escapeHtml(globals.join('\n'))
+          : '(none matched /hisense|vidaa/i)';
+
+        var probePayload = {
+          type: 'probe',
+          env: env,
+          engine: engine,
+          hisenseCalls: hisenseCalls,
+          hisenseChecks: hisenseChecks,
+          hisenseGlobals: globals,
+          features: features,
+          codecs: codecs,
+          mse: mse,
+          storage: storage
+        };
+
+        postLog(probePayload, false, false);
+      }
+
+      function renderKeyLog() {
+        var tbody = byId('key-log-body');
+        if (!tbody) return;
+        if (keyHistory.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="key-empty">Waiting for remote button presses...</td></tr>';
+          return;
+        }
+        var html = '';
+        var i, ev;
+        for (i = 0; i < keyHistory.length; i++) {
+          ev = keyHistory[i];
+          html += '<tr>' +
+            '<td>' + escapeHtml(ev.key) + '</td>' +
+            '<td>' + escapeHtml(ev.code) + '</td>' +
+            '<td>' + escapeHtml(ev.keyCode) + '</td>' +
+            '<td>' + escapeHtml(ev.which) + '</td>' +
+            '<td>' + escapeHtml(ev.timestamp) + '</td>' +
+            '</tr>';
+        }
+        tbody.innerHTML = html;
+      }
+
+      function handleKeyDown(e) {
+        var evObj = {
+          key: typeof e.key !== 'undefined' ? String(e.key) : '',
+          code: typeof e.code !== 'undefined' ? String(e.code) : '',
+          keyCode: typeof e.keyCode !== 'undefined' ? e.keyCode : null,
+          which: typeof e.which !== 'undefined' ? e.which : null,
+          timestamp: nowTimeStr()
+        };
+
+        keyHistory.unshift(evObj);
+        if (keyHistory.length > MAX_KEY_ROWS) {
+          keyHistory.length = MAX_KEY_ROWS;
+        }
+        renderKeyLog();
+
+        var exitKey = isLikelyExitKey(e);
+        postLog({
+          type: 'keydown',
+          event: evObj,
+          exitLike: exitKey
+        }, exitKey, exitKey);
+
+        if ((e.keyCode || e.which) === 13) {
+          window.location.href = '/media-test.html';
+          return;
+        }
+        // Intentionally do NOT call e.preventDefault() on Back so we observe default TV behavior.
+      }
+
+      if (window.addEventListener) {
+        window.addEventListener('keydown', handleKeyDown, true);
+      } else if (document.attachEvent) {
+        document.attachEvent('onkeydown', handleKeyDown);
+      }
+
+      collectAndRender();
+    })();
+  </script>
+</body>
+</html>
